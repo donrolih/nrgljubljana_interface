@@ -60,6 +60,14 @@ def broaden(result, correlator, mesh=None, **params_kw):
     return _broaden(result, correlator, BroadeningParamsT(**params_kw), mesh)
 
 
+def _solve_arguments(args, params_kw):
+    """The solve parameters and the options from the arguments of solve(): objects, or keyword arguments"""
+    options_kw = {k: params_kw.pop(k) for k in OPTIONS_FIELDS if k in params_kw}
+    sp = args[0] if args else SolveParamsT(**params_kw)
+    options = args[1] if len(args) > 1 else OptionsT(**options_kw)
+    return sp, options
+
+
 # === The SolverCore Wrapper
 
 class Solver(SolverCore):
@@ -118,10 +126,36 @@ class Solver(SolverCore):
             Solve parameters (Lambda, Nz, T, model_parameters, ...; see SolveParamsT) and solve options (fdm,
             correlators, broaden, keep_bins, energies, z, keep_workdir; see OptionsT).
         """
-        options_kw = {k: params_kw.pop(k) for k in OPTIONS_FIELDS if k in params_kw}
-        sp = args[0] if args else SolveParamsT(**params_kw)
-        options = args[1] if len(args) > 1 else OptionsT(**options_kw)
+        sp, options = _solve_arguments(args, params_kw)
         return SolverCore.solve(self, sp, options)
+
+    def discretize(self, *args, **params_kw):
+        """
+        The Wilson chain of each twist, from Delta_w, for a template that runs in-process.
+
+        Takes the arguments of solve(); the twists are the option z, or i/Nz. Returns a ChainCoefficientsT per twist.
+        solve() is discretize, solve_chain for each chain, and process.
+        """
+        sp, options = _solve_arguments(args, params_kw)
+        return SolverCore.discretize(self, sp, options)
+
+    def solve_chain(self, chain, *args, **params_kw):
+        """
+        Solve one chain (a ChainCoefficientsT of discretize) on the calling rank; its raw results as a TwistResultT.
+
+        Takes the arguments of solve() after the chain. The twist results of several chains, also solved in other
+        processes and stored with HDFArchive, are combined by process.
+        """
+        sp, options = _solve_arguments(args, params_kw)
+        return SolverCore.solve_chain(self, chain, sp, options)
+
+    def process(self, results, *args, **params_kw):
+        """
+        Process twist results (TwistResultT) into a result, as solve() does, and fill the result containers
+        (G_w, Sigma_w, expv, ...). Takes the arguments of solve() after the results; returns the ResultT.
+        """
+        sp, options = _solve_arguments(args, params_kw)
+        return SolverCore.process(self, list(results), sp, options)
 
     def broaden(self, correlator, *args, **params_kw):
         """

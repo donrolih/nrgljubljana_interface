@@ -50,7 +50,15 @@ namespace nrgljubljana_interface {
     energy_flow_t energy_flow;
     /// The Wilson chain coefficients of the twist (in-process route; empty on the script route)
     nrg::chain_coefficients_t chain = {};
+
+    static std::string hdf5_format() { return "NRGLJUBLJANA_INTERFACE_TwistResult"; }
   };
+
+  /// Write a twist result to HDF5, with its spectral bins
+  void h5_write(h5::group g, std::string const &name, twist_result_t const &t);
+
+  /// Read a twist result from HDF5
+  void h5_read(h5::group g, std::string const &name, twist_result_t &t);
 
   /// The result of a solve: what was solved, the raw data of each twist, their averages and the Green's functions
   struct result_t {

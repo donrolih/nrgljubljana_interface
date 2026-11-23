@@ -29,6 +29,7 @@ namespace nrgljubljana_interface::nrg {
 
   void h5_write(h5::group g, std::string const &name, chain_coefficients_t const &c) {
     auto grp = g.create_group(name);
+    h5::write_hdf5_format(grp, c);
     h5::write(grp, "z", c.z);
     h5::write(grp, "Lambda", c.Lambda);
     h5::write(grp, "bandrescale", c.bandrescale);

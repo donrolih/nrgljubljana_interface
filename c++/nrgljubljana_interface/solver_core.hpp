@@ -26,6 +26,8 @@
 #include "./templates/manifest.hpp"
 #include "./solver/options.hpp"
 #include "./solver/result.hpp"
+#include "./nrg/chain.hpp"
+#include "./nrg/parameter_file.hpp"
 #include "./solver/process.hpp"
 
 #include <iostream>
@@ -122,6 +124,30 @@ namespace nrgljubljana_interface {
     void solve(solve_params_t const &solve_params, options_t const &options);
 
     /**
+     * @brief The Wilson chain of each twist, from Delta_w (in-process templates only).
+     *
+     * @details Γ from Delta_w with the floor, grouped by the coefficient channels, discretized for each z of the
+     * options (i/Nz if none are given). solve() is discretize, solve_chain for each chain and process. No MPI calls.
+     */
+    std::vector<nrg::chain_coefficients_t> discretize(solve_params_t const &solve_params, options_t const &options = {});
+
+    /**
+     * @brief Solve one chain on the calling rank, in a temporary directory (in-process templates only).
+     *
+     * @details The parameters and options are those of solve(); the twist is the chain's z. The raw results of the
+     * twist, with the chain. No MPI calls.
+     */
+    twist_result_t solve_chain(nrg::chain_coefficients_t const &chain, solve_params_t const &solve_params, options_t const &options = {});
+
+    /**
+     * @brief Process twist results into a result, as solve() does, and fill the result containers.
+     *
+     * @details The twists are those of the results, in their order; the parameters and options decide the
+     * broadening and what is returned. No MPI calls.
+     */
+    result_t process(std::vector<twist_result_t> const &results, solve_params_t const &solve_params, options_t const &options = {});
+
+    /**
      * @brief Broaden the bins of a correlator of the last result again, on the solver mesh, and update the solver.
      *
      * @details As broaden(last_result(), correlator, b), and the new Green's function is stored in the solver: it
@@ -205,14 +231,49 @@ namespace nrgljubljana_interface {
      */
     void generate_param_file(double z);
 
+   private:
     // The text of the parameter file for z (the script route writes it as param)
     std::string param_text(double z);
 
-    // The in-process route (pipeline=library): Γ projected and grouped by the manifest's coefficient channels, the
-    // chains of all twists on rank 0, then initialization and solve of each twist on its rank, in work/<k+1>; the raw
-    // results of every twist read into r
+    // nrg_params as given before and after a call: the values resolved for each twist are in its param file
+    struct restore_nrg_params_t {
+      nrg_params_t &target;
+      nrg_params_t saved;
+      ~restore_nrg_params_t() { target = saved; }
+    };
+
+    // The options and the solve parameters of a call, checked; bandrescale resolved
+    void prepare(solve_params_t const &sp, options_t const &opts);
+
+    // What a result says was solved
+    [[nodiscard]] result_t result_header(solve_params_t const &sp, std::vector<double> const &z) const;
+
+    // Process the raw results, fill the containers and keep the result
+    void finish(result_t &r);
+
+    // The in-process route (pipeline=library)
+    struct library_gamma_t {
+      nrg::channel_gamma_t gamma;
+      long projected_points    = 0;
+      double largest_violation = 0;
+    };
+    // Γ of Delta_w with the floor, grouped by the manifest's coefficient channels (steps 2–3)
+    [[nodiscard]] library_gamma_t library_gamma() const;
+    // The parameter sections of a twist (step 4), and its chain length
+    nrg::parameter_sections_t library_sections(double z, unsigned &nmax);
+    // The sections and chain lengths of all twists, and their chains (step 5)
+    std::vector<nrg::chain_coefficients_t> library_chains(library_gamma_t const &gamma, std::vector<double> const &z,
+                                                          std::vector<nrg::parameter_sections_t> &sections, std::vector<unsigned> &nmax,
+                                                          std::string const &log);
+    // Initialize and solve one chain in dir (steps 6–8)
+    void run_chain(nrg::chain_coefficients_t const &chain, nrg::parameter_sections_t sections, unsigned nmax, std::string const &dir);
+    // Throws unless the template runs in-process
+    void require_library(std::string const &call) const;
+    // solve() on the in-process route: the chains on rank 0, the twists distributed over the ranks, in work/<k+1>;
+    // the raw results of every twist read into r
     void solve_library(std::vector<double> const &z, std::string const &work, std::map<std::string, std::string> const &spectra, result_t &r);
 
+   public:
     /// Parameters used for the solver construction.
     constr_params_t constr_params;
 

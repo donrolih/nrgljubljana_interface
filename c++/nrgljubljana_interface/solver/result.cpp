@@ -110,6 +110,13 @@ namespace nrgljubljana_interface {
 
   } // namespace
 
+  void h5_write(h5::group g, std::string const &name, twist_result_t const &t) {
+    write_twist(g, name, t, true);
+    h5::write_hdf5_format(g.open_group(name), t);
+  }
+
+  void h5_read(h5::group g, std::string const &name, twist_result_t &t) { read_twist(g, name, t); }
+
   result_t result_t::without_bins() const {
     auto r = *this;
     for (auto &t : r.twists) t.spectra.clear();

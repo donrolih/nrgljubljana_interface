@@ -23,6 +23,7 @@ namespace nrgljubljana_interface::nrg {
     double z = 0, Lambda = 0, bandrescale = 1;
     std::vector<channel_coefficients_t> channels = {};
     bool operator==(chain_coefficients_t const &) const = default;
+    static std::string hdf5_format() { return "NRGLJUBLJANA_INTERFACE_ChainCoefficients"; }
   };
 
   void h5_write(h5::group g, std::string const &name, chain_coefficients_t const &c);

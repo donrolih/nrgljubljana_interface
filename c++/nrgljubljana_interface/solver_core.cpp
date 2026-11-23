@@ -281,25 +281,18 @@ namespace nrgljubljana_interface {
 
   void solver_core::solve(solve_params_t const &sp) { solve(sp, options_t{}); }
 
-  void solver_core::solve(solve_params_t const &sp, options_t const &opts) {
-    // nrg_params as given before and after the solve: the values resolved for each twist are in its param file
-    struct restore_t {
-      nrg_params_t &target;
-      nrg_params_t saved;
-      ~restore_t() { target = saved; }
-    } restore_nrg_params{nrg_params, nrg_params};
-
+  void solver_core::prepare(solve_params_t const &sp, options_t const &opts) {
     options = opts;
     try {
       validate_options(options, manifest);
       if (check_method(sp, options) and comm.rank() == 0)
         std::cerr << "Warning: solve_params.method is deprecated; FDM is the only method and always used\n";
     } catch (std::invalid_argument const &e) { TRIQS_RUNTIME_ERROR << e.what(); }
-    auto const z = twist_values(options, sp.Nz);
     last_solve_params = sp;
     if (last_solve_params->bandrescale < 0) last_solve_params->bandrescale = constr_params.mesh_max; // on every rank
-    result.reset();
+  }
 
+  result_t solver_core::result_header(solve_params_t const &sp, std::vector<double> const &z) const {
     // What was solved, as given (the values resolved for each twist are in its param file)
     result_t r;
     r.options            = options;
@@ -313,6 +306,26 @@ namespace nrgljubljana_interface {
     r.mesh               = log_mesh;
     r.z                  = z;
     r.complete_z_average = complete_z_average(z, sp.Nz);
+    return r;
+  }
+
+  void solver_core::finish(result_t &r) {
+    // Spectra and averages, on every rank from the same input
+    try {
+      nrgljubljana_interface::process(r, manifest);
+    } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << "Processing the results failed: " << e.what(); }
+    if (not options.keep_bins)
+      for (auto &t : r.twists) t.spectra.clear();
+    fill_containers(r);
+    result = std::move(r);
+  }
+
+  void solver_core::solve(solve_params_t const &sp, options_t const &opts) {
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    prepare(sp, opts);
+    auto const z = twist_values(options, sp.Nz);
+    result.reset();
+    auto r = result_header(sp, z);
     container_set::operator=(container_set{});  // Reset the results
     std::string tempdir{};
     if (comm.rank() == 0) {
@@ -348,14 +361,7 @@ namespace nrgljubljana_interface {
       for (auto k : range(z.size())) r.twists.push_back(read_twist(std::to_string(k + 1), z[k], spectra, options.fdm, options.energies > 0));
     }
 
-    // Spectra and averages, on every rank from the same input
-    try {
-      process(r, manifest);
-    } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << "Processing the results failed: " << e.what(); }
-    if (not options.keep_bins)
-      for (auto &t : r.twists) t.spectra.clear();
-    fill_containers(r);
-    result = std::move(r);
+    finish(r);
 
     // Cleanup
     sync(); // Ensures all processes have read the results before cleanup
@@ -525,18 +531,17 @@ namespace nrgljubljana_interface {
 
   } // namespace
 
-  void solver_core::solve_library(std::vector<double> const &z, std::string const &work, std::map<std::string, std::string> const &spectra,
-                                  result_t &r) {
-    namespace fs              = std::filesystem;
-    solve_params_t const &sp  = *last_solve_params;
-    std::string const pre     = "in-process solve: ";
+  solver_core::library_gamma_t solver_core::library_gamma() const {
+    solve_params_t const &sp = *last_solve_params;
+    std::string const pre    = "in-process solve: ";
+    library_gamma_t result;
 
     // Step 2: Γ = (Δ† − Δ)/2i, its eigenvalues raised to the floor
     if (not(std::isfinite(sp.Gamma_floor) and sp.Gamma_floor >= 0)) TRIQS_RUNTIME_ERROR << pre << "Gamma_floor must be finite and >= 0";
     auto const [Delta_p, projection] = dmft::causal_projection(Delta_w, sp.Gamma_floor);
-    r.Gamma_projected_points          = projection.projected_points;
-    r.Gamma_largest_violation         = projection.largest_violation;
-    auto const Gamma                  = dmft::spectral_part(Delta_p);
+    result.projected_points          = projection.projected_points;
+    result.largest_violation         = projection.largest_violation;
+    auto const Gamma                 = dmft::spectral_part(Delta_p);
 
     // Step 3: Γ of the coefficient channels; any other nonzero element is an error, never dropped
     std::vector<std::pair<long, long>> channel; // (block, orbital) of each coefficient channel
@@ -560,63 +565,95 @@ namespace nrgljubljana_interface {
                                 << "), which the uncoupled channels of the template cannot represent";
         }
     }
-    nrg::channel_gamma_t gamma;
-    {
-      auto const &pts = Gamma[0].mesh().points();
-      gamma.omega.assign(pts.begin(), pts.end());
-      gamma.gamma.assign(pts.size(), std::vector<double>(channel.size()));
-      for (std::size_t c = 0; c < channel.size(); ++c) {
-        auto const &[b, i] = channel[c];
-        for (std::size_t k = 0; k < pts.size(); ++k) gamma.gamma[k][c] = Gamma[b].data()(long(k), i, i).real();
-      }
+    auto const &pts = Gamma[0].mesh().points();
+    result.gamma.omega.assign(pts.begin(), pts.end());
+    result.gamma.gamma.assign(pts.size(), std::vector<double>(channel.size()));
+    for (std::size_t c = 0; c < channel.size(); ++c) {
+      auto const &[b, i] = channel[c];
+      for (std::size_t k = 0; k < pts.size(); ++k) result.gamma.gamma[k][c] = Gamma[b].data()(long(k), i, i).real();
     }
+    return result;
+  }
 
-    // Step 4: the parameter sections of each twist; Nmax from Tmin (with bandrescale) unless Tmin <= 0
-    std::vector<nrg::parameter_sections_t> sections(z.size());
-    std::vector<unsigned> nmax(z.size());
-    collectively(comm, [&] {
-      for (std::size_t k = 0; k < z.size(); ++k) {
-        sections[k] = nrg::read_parameter_sections(param_text(z[k]), "param");
-        auto &param = sections[k].at("param");
-        param["density_interpolation"] = nrg_params.density_interpolation;
-        if (sp.Tmin > 0) {
-          auto with_tmin = param;
-          with_tmin.erase("Nmax");
-          with_tmin["Tmin"] = number(sp.Tmin);
-          nmax[k]           = nrg::chain_length(with_tmin);
-        } else {
-          if (nrg_params.Nmax < 1) throw std::invalid_argument("with Tmin <= 0 the chain length needs Nmax (set_nrg_params) >= 1");
-          nmax[k] = unsigned(nrg_params.Nmax);
-        }
-        param["Nmax"] = std::to_string(nmax[k]);
-      }
-      unsigned const longest = *std::max_element(nmax.begin(), nmax.end());
-      for (auto &s : sections) {
-        s.at("param")["mMAX"] = std::to_string(std::max(80u, 2 * longest));
-        nrg::validate_chain_parameters(s.at("param"));
-      }
-    });
+  nrg::parameter_sections_t solver_core::library_sections(double z, unsigned &nmax) {
+    solve_params_t const &sp = *last_solve_params;
+    // Each twist from the same nrg_params: param_text resolves defaults (xmax, mMAX) into them
+    nrg_params_t const given = nrg_params;
+    auto const text          = param_text(z);
+    nrg_params               = given;
+    auto sections            = nrg::read_parameter_sections(text, "param");
+    auto &param              = sections.at("param");
+    param["density_interpolation"] = nrg_params.density_interpolation;
+    if (sp.Tmin > 0) {
+      auto with_tmin = param;
+      with_tmin.erase("Nmax");
+      with_tmin["Tmin"] = number(sp.Tmin);
+      nmax              = nrg::chain_length(with_tmin);
+    } else {
+      if (nrg_params.Nmax < 1) throw std::invalid_argument("with Tmin <= 0 the chain length needs Nmax (set_nrg_params) >= 1");
+      nmax = unsigned(nrg_params.Nmax);
+    }
+    param["Nmax"] = std::to_string(nmax);
+    return sections;
+  }
+
+  void solver_core::run_chain(nrg::chain_coefficients_t const &chain, nrg::parameter_sections_t sections, unsigned nmax, std::string const &dir) {
+    namespace fs = std::filesystem;
+    if (chain.channels.empty() or chain.channels.front().xi.empty()) TRIQS_RUNTIME_ERROR << "in-process solve: an empty chain";
+    // The chain covers sites 0..longest, longest the chain length of its discretization
+    auto const longest              = unsigned(chain.channels.front().xi.size() - 1);
+    sections.at("param")["mMAX"]    = std::to_string(std::max(80u, 2 * longest));
+    nrg::validate_chain_parameters(sections.at("param"));
+    fs::create_directories(dir);
+    std::ofstream(fs::path(dir) / "param") << section_text(sections);
+    char const *workdir_env = std::getenv("NRG_WORKDIR");
+    auto const scratch      = workdir_env ? fs::absolute(workdir_env).string() : dir;
+    auto const template_dir = fs::absolute(constr_params.get_model_dir()).string();
+    nrg::instantiate(dir, template_dir, nmax, chain, verbose ? "" : (fs::path(dir) / "instantiate.log").string());
+    nrg::solve(dir, scratch, verbose ? "" : (fs::path(dir) / "solve.log").string());
+  }
+
+  std::vector<nrg::chain_coefficients_t> solver_core::library_chains(library_gamma_t const &gamma, std::vector<double> const &z,
+                                                                     std::vector<nrg::parameter_sections_t> &sections, std::vector<unsigned> &nmax,
+                                                                     std::string const &log) {
+    sections.resize(z.size());
+    nmax.resize(z.size());
+    for (std::size_t k = 0; k < z.size(); ++k) sections[k] = library_sections(z[k], nmax[k]);
     unsigned const longest = *std::max_element(nmax.begin(), nmax.end());
+    auto param             = sections.front().at("param");
+    param["mMAX"]          = std::to_string(std::max(80u, 2 * longest));
+    nrg::validate_chain_parameters(param);
+    return nrg::discretize(gamma.gamma, param, z, longest, log);
+  }
 
-    // Step 5: the chains of all twists on rank 0
+  void solver_core::require_library(std::string const &call) const {
+    if (manifest.pipeline != "library")
+      TRIQS_RUNTIME_ERROR << call << " needs a template that runs in-process (pipeline=library); " << constr_params.get_model_dir()
+                          << " runs through its scripts";
+  }
+
+  void solver_core::solve_library(std::vector<double> const &z, std::string const &work, std::map<std::string, std::string> const &spectra,
+                                  result_t &r) {
+    namespace fs = std::filesystem;
+    auto const gamma          = library_gamma();
+    r.Gamma_projected_points  = gamma.projected_points;
+    r.Gamma_largest_violation = gamma.largest_violation;
+
+    // Steps 4–5: the parameter sections of each twist on every rank, the chains of all twists on rank 0
+    std::vector<nrg::parameter_sections_t> sections;
+    std::vector<unsigned> nmax;
     std::vector<nrg::chain_coefficients_t> chains;
     collectively(comm, [&] {
-      if (comm.rank() == 0) chains = nrg::discretize(gamma, sections[0].at("param"), z, longest, verbose ? "" : (fs::path(work) / "discretize.log").string());
+      if (comm.rank() == 0)
+        chains = library_chains(gamma, z, sections, nmax, verbose ? "" : (fs::path(work) / "discretize.log").string());
+      else
+        for (std::size_t k = 0; k < z.size(); ++k) sections.push_back(library_sections(z[k], nmax.emplace_back()));
     });
     broadcast(chains, comm);
 
     // Steps 6–8: each rank initializes and solves its twists
-    auto const template_dir = fs::absolute(constr_params.get_model_dir()).string();
-    char const *workdir_env = std::getenv("NRG_WORKDIR");
     collectively(comm, [&] {
-      for (long i : mpi::chunk(range(long(z.size())), comm)) {
-        auto const dir = fs::path(work) / std::to_string(i + 1);
-        fs::create_directories(dir);
-        std::ofstream(dir / "param") << section_text(sections[i]);
-        auto const scratch = workdir_env ? fs::absolute(workdir_env).string() : dir.string();
-        nrg::instantiate(dir.string(), template_dir, nmax[i], chains[i], verbose ? "" : (dir / "instantiate.log").string());
-        nrg::solve(dir.string(), scratch, verbose ? "" : (dir / "solve.log").string());
-      }
+      for (long i : mpi::chunk(range(long(z.size())), comm)) run_chain(chains[i], sections[i], nmax[i], (fs::path(work) / std::to_string(i + 1)).string());
     });
     sync();
 
@@ -625,6 +662,65 @@ namespace nrgljubljana_interface {
       r.twists.push_back(read_twist((fs::path(work) / std::to_string(k + 1)).string(), z[k], spectra, options.fdm, options.energies > 0));
       r.twists.back().chain = chains[k];
     }
+  }
+
+  // -------------------------------------------------------------------------------
+  // Steps as separate calls
+
+  std::vector<nrg::chain_coefficients_t> solver_core::discretize(solve_params_t const &sp, options_t const &opts) {
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    prepare(sp, opts);
+    require_library("discretize");
+    std::vector<nrg::parameter_sections_t> sections;
+    std::vector<unsigned> nmax;
+    std::vector<nrg::chain_coefficients_t> chains;
+    try {
+      chains = library_chains(library_gamma(), twist_values(options, sp.Nz), sections, nmax, "");
+    } catch (triqs::runtime_error const &) {
+      throw;
+    } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << e.what(); }
+    return chains;
+  }
+
+  twist_result_t solver_core::solve_chain(nrg::chain_coefficients_t const &chain, solve_params_t const &sp, options_t const &opts) {
+    namespace fs = std::filesystem;
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    prepare(sp, opts);
+    require_library("solve_chain");
+    auto const dir = fs::absolute(create_tempdir("")).string();
+    twist_result_t t;
+    try {
+      unsigned nmax = 0;
+      auto sections = library_sections(chain.z, nmax);
+      run_chain(chain, sections, nmax, (fs::path(dir) / "1").string());
+      t       = read_twist((fs::path(dir) / "1").string(), chain.z, selected_spectra(options, manifest, correlator_type), options.fdm, options.energies > 0);
+      t.chain = chain;
+    } catch (triqs::runtime_error const &) {
+      throw;
+    } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << e.what(); }
+    if (not keep_temp_dir and not options.keep_workdir) {
+      std::error_code ec;
+      fs::remove_all(dir, ec);
+    }
+    return t;
+  }
+
+  result_t solver_core::process(std::vector<twist_result_t> const &results, solve_params_t const &sp, options_t const &opts) {
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    prepare(sp, opts);
+    std::vector<double> z;
+    for (auto const &t : results) z.push_back(t.z);
+    if (z.empty()) TRIQS_RUNTIME_ERROR << "process: no twist results";
+    auto r   = result_header(sp, z);
+    r.twists = results;
+    if (manifest.pipeline == "library") {
+      auto const gamma          = library_gamma();
+      r.Gamma_projected_points  = gamma.projected_points;
+      r.Gamma_largest_violation = gamma.largest_violation;
+    }
+    container_set::operator=(container_set{});
+    finish(r);
+    return *result;
   }
 
   // -------------------------------------------------------------------------------
