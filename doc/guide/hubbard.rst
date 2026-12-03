@@ -10,7 +10,7 @@ come from the DMFT layer, :ref:`dmft`. Here is the :download:`listing <hubbard.p
 
 .. literalinclude:: hubbard.py
 
-Running this script takes about an hour on eight cores. The NRG solver produces big temporary files during the
+Running this script takes about two hours on eight cores. The NRG solver produces big temporary files during the
 calculation; they are stored in a working directory created in the current directory. To override this, set the
 environment variable ``NRG_WORKDIR``, for example to a local scratch disk.
 

@@ -2,6 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from h5 import HDFArchive
+import nrgljubljana_interface.dmft  # registers the h5 reader of last_step
 
 with HDFArchive('solution.h5', 'r') as ar:
     print("status:", ar['status'], " mu =", ar['mu'], " filling =", ar['last_step'].filling)
