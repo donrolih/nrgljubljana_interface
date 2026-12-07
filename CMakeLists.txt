@@ -173,8 +173,8 @@ message(STATUS "MPIEXEC_POSTFLAGS: ${MPIEXEC_POSTFLAGS}")
 add_subdirectory(deps)
 
 # NRG Ljubljana source, fetched below; the library also reports it (nrg::revision)
-set(NRGLJUBLJANA_REPOSITORY rokzitko/nrgljubljana)
-set(NRGLJUBLJANA_GIT_TAG 6b42dc6c0fc1a855ce243d0a0af9548d4ff0ec5f)
+set(NRGLJUBLJANA_REPOSITORY donrolih/nrgljubljana)
+set(NRGLJUBLJANA_GIT_TAG 692ec7d80cc954cd720fb68a1b2c2f235121ba5b)
 
 # Build and install the library
 add_subdirectory(c++/${PROJECT_NAME})
@@ -194,13 +194,14 @@ CPMAddPackage(
     "NRGLJUBLJANA_INSTALL_NRGINIT OFF"
 )
 
-# The interface uses NRG Ljubljana's workflow API 3 or later (discretize, instantiate, solve, preparation checks)
+# The interface uses NRG Ljubljana's workflow API 6 or later (discretize, instantiate, solve, preparation checks;
+# describe_model for the structure of a model)
 if(NOT TARGET nrgljubljana::workflow OR NOT TARGET nrgljubljana::numerics)
   message(FATAL_ERROR "NRG Ljubljana does not provide the nrgljubljana::workflow and nrgljubljana::numerics targets")
 endif()
 get_target_property(NRG_WORKFLOW_API nrgljubljana::workflow WORKFLOW_API_VERSION)
-if(NOT NRG_WORKFLOW_API VERSION_GREATER_EQUAL 3)
-  message(FATAL_ERROR "nrgljubljana_interface requires NRG Ljubljana workflow API 3 or later, found '${NRG_WORKFLOW_API}'")
+if(NOT NRG_WORKFLOW_API VERSION_GREATER_EQUAL 6)
+  message(FATAL_ERROR "nrgljubljana_interface requires NRG Ljubljana workflow API 6 or later, found '${NRG_WORKFLOW_API}'")
 endif()
 
 # Tests
