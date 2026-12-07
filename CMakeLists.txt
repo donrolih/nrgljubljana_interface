@@ -174,7 +174,7 @@ add_subdirectory(deps)
 
 # NRG Ljubljana source, fetched below; the library also reports it (nrg::revision)
 set(NRGLJUBLJANA_REPOSITORY rokzitko/nrgljubljana)
-set(NRGLJUBLJANA_GIT_TAG ec45faa076a371fccbde6c0ba667b815197f50a6)
+set(NRGLJUBLJANA_GIT_TAG 6b42dc6c0fc1a855ce243d0a0af9548d4ff0ec5f)
 
 # Build and install the library
 add_subdirectory(c++/${PROJECT_NAME})
