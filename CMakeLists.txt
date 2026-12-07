@@ -188,8 +188,10 @@ CPMAddPackage(
   GITHUB_REPOSITORY ${NRGLJUBLJANA_REPOSITORY}
   GIT_TAG ${NRGLJUBLJANA_GIT_TAG}
   OPTIONS
-    "SYM_MORE OFF"
-    "SYM_ALL OFF"
+    "SYM_MORE ON"
+    "SYM_ALL ON"
+    "NRGLJUBLJANA_ENABLE_MATHEMATICA OFF"
+    "NRGLJUBLJANA_INSTALL_NRGINIT OFF"
 )
 
 # The interface uses NRG Ljubljana's workflow API 3 or later (discretize, instantiate, solve, preparation checks)
