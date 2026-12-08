@@ -110,12 +110,15 @@ namespace {
   }
 
   // The files of the solver for the chain of its modes, with every operator of modeloperators.m requested (so that
-  // each definition is evaluated), written to dir and seeded; the text of data
+  // each definition is evaluated; the imaginary parts of the Hartree terms only in a complex run, as a real one
+  // refuses them), written to dir and seeded; the text of data
   std::string seed(solver_core &S, solve_params_t const &sp, fs::path const &dir) {
     auto const chain = test_chain(S.chain_modes());
     auto files       = S.calculation(chain, sp);
     std::string ops;
-    for (auto const &name : defined_operators(files.operators)) ops += (ops.empty() ? "" : " ") + name;
+    bool const complex = contains(files.param, "\noptions=COMPLEX\n");
+    for (auto const &name : defined_operators(files.operators))
+      if (complex or not name.ends_with("_im")) ops += (ops.empty() ? "" : " ") + name;
     auto const at = files.param.find("\nops=") + 1;
     files.param.replace(at, files.param.find('\n', at) - at, "ops=" + ops);
     write_calculation(dir.string(), files, chain.chain);
@@ -207,6 +210,32 @@ TEST(HLoc, Text) {
   EXPECT_EQ(hloc_text(checked_h_loc({}, qsz, "QSZ"), qsz, {"d[]"}), "Hloc = 0;\n");
 }
 
+// The correlators of every element of every block, and χ of every pair of orbitals
+TEST(Table, Correlators) {
+  auto const qs = model_correlator_table(models::block_structure("QS", 2), {"d[1]", "d[2]"}, "QS", std::nullopt);
+  EXPECT_EQ(qs.gf, (block_sizes_t{{"imp", 2}}));
+  for (auto const *name : {"G", "F_l", "F_r", "I", "chi_NN", "chi_SS"}) EXPECT_EQ(qs.correlators.at(name).size(), 4u) << name;
+  EXPECT_EQ(qs.correlators.at("G")[1], (correlator_entry_t{{"imp", 0, 1}, "A_d1-A_d2", "A_d1", "A_d2", "", "d"}));
+  EXPECT_EQ(qs.correlators.at("F_l")[2], (correlator_entry_t{{"imp", 1, 0}, "self_d2-A_d1", "self_d2", "A_d1", "", "d"}));
+  EXPECT_EQ(qs.correlators.at("F_r")[1], (correlator_entry_t{{"imp", 0, 1}, "A_d1-self_d2", "A_d1", "self_d2", "", "d"}));
+  EXPECT_EQ(qs.correlators.at("I")[3], (correlator_entry_t{{"imp", 1, 1}, "self_d2-self_d2", "self_d2", "self_d2", "", "d"}));
+  EXPECT_EQ(qs.correlators.at("chi_NN")[1], (correlator_entry_t{{"imp", 0, 1}, "n_d1-n_d2", "n_d1", "n_d2", "", "s"}));
+  EXPECT_EQ(qs.correlators.at("chi_SS")[2], (correlator_entry_t{{"imp", 1, 0}, "sigma_d2-sigma_d1", "sigma_d2", "sigma_d1", "", "t"}));
+  EXPECT_TRUE(qs.has_self_energy());
+
+  auto const qsz = model_correlator_table(models::block_structure("QSZ", 1), {"d[]"}, "QSZ", std::nullopt);
+  EXPECT_EQ(qsz.correlators.at("G"), (std::vector<correlator_entry_t>{{{"up", 0, 0}, "A_d-A_d-u", "A_d", "A_d", "u", "d"},
+                                                                       {{"dn", 0, 0}, "A_d-A_d-d", "A_d", "A_d", "d", "d"}}));
+  EXPECT_EQ(qsz.correlators.at("chi_SS"), (std::vector<correlator_entry_t>{{{"imp", 0, 0}, "SZd-SZd", "SZd", "SZd", "", "s"}}));
+  EXPECT_EQ(qsz.hartree, (std::vector<hartree_term_t>{{{"up", 0, 0}, "SigmaHartree_d-u", ""}, {{"dn", 0, 0}, "SigmaHartree_d-d", ""}}));
+
+  auto const iso = model_correlator_table(models::block_structure("ISO", 1), {"d[]"}, "ISO", std::nullopt);
+  EXPECT_EQ(iso.correlators.at("G").size(), 1u);
+  EXPECT_EQ(iso.correlators.at("chi_NN").size(), 1u);
+  EXPECT_FALSE(iso.correlators.contains("chi_SS"));
+  EXPECT_TRUE(iso.hartree.empty());
+}
+
 TEST(Files, SiamQs) {
   auto S           = make_solver("SIAM", "QS");
   auto const files = S.calculation(test_chain(S.chain_modes()), params({{"U1", 0.5}, {"eps1", -0.25}}, {{"imp", m1(-0.1)}}));
@@ -223,8 +252,8 @@ TEST(Files, SiamQs) {
             "mtSingletOp[\"n_d^2\", pow[number[d[]], 2]];\n"
             "mtTripletOp[\"sigma_d\", d[]];\n"
             "mtSingletOp[\"hop0\", hop[f[0], d[]]];\n"
-            "mtSingletOp[\"SigmaHartree_d\", Expand[(antikomutator[komutator[Hint /. params, d[CR, UP]], d[AN, UP]] + "
-            "antikomutator[komutator[Hint /. params, d[CR, DO]], d[AN, DO]]) / 2]];\n");
+            "mtSingletOp[\"SigmaHartree_d\", Expand[(antikomutator[komutator[d[AN, UP], Hint /. params], d[CR, UP]] + "
+            "antikomutator[komutator[d[AN, DO], Hint /. params], d[CR, DO]]) / 2]];\n");
   auto const sections = nrg::read_parameter_sections(files.param, "param");
   auto const &p       = sections.at("param");
   EXPECT_EQ(p.at("model"), "model.m");
@@ -236,8 +265,11 @@ TEST(Files, SiamQs) {
   EXPECT_EQ(p.at("Lambda"), "2");
   EXPECT_EQ(p.at("bandrescale"), "1");
   EXPECT_FALSE(p.contains("options"));
-  // No correlators yet: only the expectation values
-  EXPECT_EQ(p.at("ops"), "n_d n_d^2 hop0");
+  // The expectation values, the operators of every correlator, the Hartree singlet
+  EXPECT_EQ(p.at("ops"), "n_d n_d^2 hop0 self_d A_d sigma_d SigmaHartree_d");
+  EXPECT_EQ(p.at("specd"), "self_d-A_d A_d-self_d A_d-A_d self_d-self_d");
+  EXPECT_EQ(p.at("specs"), "n_d-n_d");
+  EXPECT_EQ(p.at("spect"), "sigma_d-sigma_d");
   EXPECT_EQ(sections.at("extra").at("U1"), "0.5");
   EXPECT_EQ(sections.at("extra").at("eps1"), "-0.25");
   EXPECT_EQ(S.correlator_table().hartree, (std::vector<hartree_term_t>{{{"imp", 0, 0}, "SigmaHartree_d"}}));
@@ -262,8 +294,8 @@ TEST(Files, SiamQsz) {
             "Hloc = (0.05) number[d[], UP];\n"
             "H = H0 + Heps + Hloc + Hint + Hc;\n");
   for (auto const *line : {"mtSingletOp[\"SZd\", spinz[d[]]];\n", "mtSingletOp[\"n_d_u\", number[d[], UP]];\n",
-                           "mtSingletOp[\"SigmaHartree_d-u\", Expand[antikomutator[komutator[Hint /. params, d[CR, UP]], d[AN, UP]]]];\n",
-                           "mtSingletOp[\"SigmaHartree_d-d\", Expand[antikomutator[komutator[Hint /. params, d[CR, DO]], d[AN, DO]]]];\n"})
+                           "mtSingletOp[\"SigmaHartree_d-u\", Expand[antikomutator[komutator[d[AN, UP], Hint /. params], d[CR, UP]]]];\n",
+                           "mtSingletOp[\"SigmaHartree_d-d\", Expand[antikomutator[komutator[d[AN, DO], Hint /. params], d[CR, DO]]]];\n"})
     EXPECT_TRUE(contains(files.operators, line)) << line;
   EXPECT_FALSE(contains(files.operators, "sigma_d"));
   EXPECT_EQ(S.correlator_table().ops, (std::vector<std::string>{"n_d", "n_d^2", "SZd", "n_d_u", "n_d_d", "hop0"}));
@@ -276,7 +308,10 @@ TEST(Files, SiamIso) {
   EXPECT_TRUE(contains(files.model, "Heps = 0;\n")); // the ISO model has none
   EXPECT_TRUE(contains(files.operators, "mtDoubletOp[\"self_d\", (Chop @ Expand @ komutator[Hint /. params, d[#1, #2]])&, nnop[d[]]];\n"));
   EXPECT_FALSE(contains(files.operators, "SigmaHartree"));
+  EXPECT_FALSE(contains(files.operators, "sigma_d"));
   EXPECT_TRUE(S.correlator_table().hartree.empty());
+  EXPECT_TRUE(S.correlator_table().correlators.contains("chi_NN"));
+  EXPECT_FALSE(S.correlator_table().correlators.contains("chi_SS"));
 }
 
 TEST(Files, TwoOrbitals) {
@@ -285,16 +320,32 @@ TEST(Files, TwoOrbitals) {
                                                                        {{"imp", m2(0, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}}));
   // The model's operators first, then the interface's
   EXPECT_EQ(files.operators.find("mtSingletOp[\"S_d1S_d2\""), 0u);
-  for (auto const *name : {"A_d1", "self_d2", "n_d2^2", "sigma_d1", "SigmaHartree_d1", "SigmaHartree_d1_d2", "SigmaHartree_d2_d1"})
+  for (auto const *name : {"A_d1", "self_d2", "n_d2^2", "sigma_d1", "SigmaHartree_d1", "SigmaHartree_d1_d2", "SigmaHartree_d1_d2_im", "SigmaHartree_d2"})
     EXPECT_TRUE(contains(files.operators, "\"" + std::string(name) + "\"")) << name;
+  EXPECT_FALSE(contains(files.operators, "SigmaHartree_d2_d1"));
+  EXPECT_TRUE(contains(files.operators,
+                       "mtSingletOp[\"SigmaHartree_d1_d2_im\", Expand[((antikomutator[komutator[d[AN, 1, UP], Hint /. params], d[CR, 2, UP]] + "
+                       "antikomutator[komutator[d[AN, 1, DO], Hint /. params], d[CR, 2, DO]]) / 2 - conj[(antikomutator[komutator[d[AN, 1, UP], "
+                       "Hint /. params], d[CR, 2, UP]] + antikomutator[komutator[d[AN, 1, DO], Hint /. params], d[CR, 2, DO]]) / 2]) / (2 I)]];\n"))
+     << files.operators;
   EXPECT_TRUE(contains(files.operators, "komutator[Hint /. params, d[#1, 1, #2]]"));
   EXPECT_FALSE(contains(files.operators, "hop0"));
   EXPECT_EQ(S.correlator_table().ops, (std::vector<std::string>{"n_d1", "n_d1^2", "n_d2", "n_d2^2", "S_d1S_d2", "n_d1n_d2"}));
-  EXPECT_EQ(S.correlator_table().hartree.size(), 4u);
-  // A complex h_loc makes a complex run
+  EXPECT_EQ(S.correlator_table().hartree,
+            (std::vector<hartree_term_t>{{{"imp", 0, 0}, "SigmaHartree_d1", ""},
+                                         {{"imp", 0, 1}, "SigmaHartree_d1_d2", "SigmaHartree_d1_d2_im"},
+                                         {{"imp", 1, 1}, "SigmaHartree_d2", ""}}));
+  // A complex h_loc makes a complex run, which needs the imaginary parts of the Hartree terms
   auto const p = nrg::read_parameter_sections(files.param, "param").at("param");
   EXPECT_EQ(p.at("options"), "COMPLEX");
   EXPECT_EQ(p.at("reim"), "true");
+  EXPECT_TRUE(contains(" " + p.at("ops") + " ", " SigmaHartree_d1_d2_im ")) << p.at("ops");
+  auto const real = S.calculation(test_chain(S.chain_modes()), params({{"U1", 0.5}, {"U2", 0.5}, {"U12", 0.3}, {"J12", 0.1}, {"eps1", 0}, {"eps2", 0}},
+                                                                      {{"imp", m2(0, 0.01, 0.01, 0)}}));
+  auto const q    = nrg::read_parameter_sections(real.param, "param").at("param");
+  EXPECT_FALSE(q.contains("options"));
+  EXPECT_TRUE(contains(" " + q.at("ops") + " ", " SigmaHartree_d1_d2 ")) << q.at("ops");
+  EXPECT_FALSE(contains(q.at("ops"), "_im")) << q.at("ops");
 }
 
 TEST(Files, Refused) {
@@ -334,11 +385,11 @@ TEST(Seed, Models) {
   std::vector<case_t> const cases = {
      {"SIAM", "QS", {{"U1", 0.5}, {"eps1", -0.25}}, {{"imp", m1(0.01)}}, {"n_d", "hop0", "SigmaHartree_d"}},
      {"SIAM", "QSZ", {{"U1", 0.5}, {"eps1", -0.25}, {"B1", 0.01}}, {{"up", m1(0.01)}, {"dn", m1(-0.01)}}, {"n_d", "SZd", "n_d_u", "n_d_d"}},
-     {"SIAM", "ISO", {{"U1", 0.5}}, {}, {"n_d", "n_d^2", "self_d", "sigma_d"}},
+     {"SIAM", "ISO", {{"U1", 0.5}}, {}, {"n_d", "n_d^2", "self_d"}},
      {"2orb-UJ", "QS",
       {{"U1", 0.5}, {"U2", 0.5}, {"U12", 0.3}, {"J12", 0.1}, {"eps1", -0.4}, {"eps2", -0.4}},
       {{"imp", m2(0, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}},
-      {"n_d1", "n_d2^2", "S_d1S_d2", "n_d1n_d2"}},
+      {"n_d1", "n_d2^2", "S_d1S_d2", "n_d1n_d2", "SigmaHartree_d1_d2", "SigmaHartree_d1_d2_im"}},
      {"Holstein", "QS", {{"U1", 0.5}, {"eps1", -0.25}, {"omega", 0.1}, {"g1", 0.05}, {"n1", 1}, {"Nph", 4}}, {}, {"n_d", "nph", "displ", "aan"}},
   };
   for (auto const &c : cases) {

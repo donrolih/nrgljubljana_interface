@@ -145,7 +145,7 @@ namespace nrgljubljana_interface {
     return F.str();
   }
 
-  param_lists_t apply_options(options_t const &r, correlator_table_t const &t, nrg_params_t &np) {
+  param_lists_t apply_options(options_t const &r, correlator_table_t const &t, nrg_params_t &np, bool complex) {
     std::map<std::string, std::vector<std::string>> lists;
     auto const names = selected_correlators(r, t);
     for (auto const &name : names)
@@ -165,7 +165,10 @@ namespace nrgljubljana_interface {
     bool const self_energy = std::all_of(std::begin(gf_correlators), std::end(gf_correlators),
                                          [&](char const *c) { return std::find(names.begin(), names.end(), c) != names.end(); });
     if (self_energy)
-      for (auto const &h : t.hartree) add(h.op);
+      for (auto const &h : t.hartree) {
+        add(h.op);
+        if (complex) add(h.op_imag);
+      }
     param_lists_t result{join(ops), join(lists["s"]), join(lists["d"]), join(lists["t"]), join(lists["q"]), join(lists["o"])};
 
     np.savebins = not names.empty();

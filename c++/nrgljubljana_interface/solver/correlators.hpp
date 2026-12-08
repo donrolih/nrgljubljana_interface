@@ -37,10 +37,12 @@ namespace nrgljubljana_interface {
     bool operator==(correlator_entry_t const &) const = default;
   };
 
-  /// The Hartree term of an element of G: the operator whose expectation value it is
+  /// The Hartree term of an element (i, j) of G, i <= j: the Hermitian operators whose expectation values are its real
+  /// and imaginary parts (op_imag empty on the diagonal); the element (j, i) is the complex conjugate
   struct hartree_term_t {
     block_element_t element;
     std::string op;
+    std::string op_imag = {};
     bool operator==(hartree_term_t const &) const = default;
   };
 
@@ -61,7 +63,7 @@ namespace nrgljubljana_interface {
     /// Correlator -> its entries, ordered by element
     std::map<std::string, std::vector<correlator_entry_t>> correlators;
 
-    /// The Hartree terms of the elements of G that have one
+    /// The Hartree terms of the elements (i, j), i <= j, of G
     std::vector<hartree_term_t> hartree;
 
     /// Whether the table gives G, F_l, F_r and I, and so the self-energy

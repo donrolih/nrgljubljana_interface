@@ -34,11 +34,11 @@ namespace nrgljubljana_interface {
    * Set the parameters the options decide, and return the operator and spectrum lists.
    *
    * ops: the expectation values of the table, the operators of the selected correlators, and the Hartree singlets
-   * when G, F_l, F_r and I are all selected. Spectrum lists (specs, specd, spect, specq, specot): the NRG correlators of the
+   * when G, F_l, F_r and I are all selected (those of the imaginary parts only if complex). Spectrum lists (specs, specd, spect, specq, specot): the NRG correlators of the
    * selected correlators, by type; savebins on if any are selected. fdm=false: fdm, fdmexpv, dmnrg and cfs off. fdm=true: fdm and fdmexpv
    * on. energies > 0: dumpannotated=energies; otherwise dumpannotated is left as is.
    */
-  param_lists_t apply_options(options_t const &r, correlator_table_t const &t, nrg_params_t &np);
+  param_lists_t apply_options(options_t const &r, correlator_table_t const &t, nrg_params_t &np, bool complex = false);
 
   /// The twist values the options solve: their z, or i/Nz for i = 1..Nz
   std::vector<double> twist_values(options_t const &r, int Nz);

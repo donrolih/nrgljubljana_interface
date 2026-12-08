@@ -34,7 +34,8 @@ namespace nrgljubljana_interface {
    *
    * Processed (if the options broaden): each selected correlator, as broaden(r, name) with the parameters
    * of the solve. With G, F_l, F_r and I also "SigmaHartree", the twist average of the expectation values of the Hartree terms
-   * (0 where none, constant in frequency), and "Sigma" = SigmaHartree + I - F_l G^-1 F_r.
+   * (0 where none, constant in frequency; in a complex run the imaginary part from op_imag, (j, i) the conjugate of
+   * (i, j)), and "Sigma" = SigmaHartree + I - F_l G^-1 F_r.
    */
   void process(result_t &r);
 
@@ -44,7 +45,8 @@ namespace nrgljubljana_interface {
    *
    * The Green's function has the structure from the correlator table of the result. Each listed element is the broadened spectral density
    * A of its NRG correlator, averaged over the twists of the result, as Im = -pi A for fermionic types (d, q) and
-   * Im = A for bosonic types (s, t, o), with the real part by Kramers-Kronig; unlisted elements are zero.
+   * Im = A for bosonic types (s, t, o), with the real part by Kramers-Kronig; unlisted elements are zero. Complex bins
+   * A' + i A'' give the sum of the function of A' and i times the function of A''.
    *
    * The mesh defaults to the mesh of the result. Throws std::invalid_argument for a name not in the table (Sigma
    * and SigmaHartree are not correlators) and std::runtime_error if the result holds no bins of the correlator.

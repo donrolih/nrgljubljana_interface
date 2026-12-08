@@ -209,6 +209,7 @@ namespace {
 TEST(CorrelatorTable, H5RoundTrip) {
   auto polarized = table;
   polarized.correlators["G"].push_back({{"dn", 0, 0}, "A_d-A_d-d", "A_d", "A_d", "d", "d"});
+  polarized.hartree.push_back({{"imp", 0, 1}, "SigmaHartree_d1_d2", "SigmaHartree_d1_d2_im"});
   {
     h5::file f("correlator_table.h5", 'w');
     h5_write(f, "table", polarized);

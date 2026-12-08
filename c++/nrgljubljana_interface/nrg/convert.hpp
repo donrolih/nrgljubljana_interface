@@ -17,9 +17,6 @@
 
 namespace nrgljubljana_interface::nrg {
 
-  /// Which part of a complex value a Table holds
-  enum class part_t { real, imag };
-
   /// The mesh points, in ascending order (the Table x of a function on this mesh)
   std::vector<double> mesh_points(triqs::mesh::refreq_log const &mesh);
 

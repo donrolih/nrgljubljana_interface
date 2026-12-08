@@ -9,6 +9,9 @@
 
 namespace nrgljubljana_interface::nrg {
 
+  /// Which part of a complex value: of the weights of bins, or of a function a Table holds
+  enum class part_t { real, imag };
+
   /// Spectral bins (frequency, weight) of one correlator, in file order.
   /// For a complex spectrum, weight holds the real part and weight_imag the imaginary part of each weight.
   struct spectrum_bins_t {

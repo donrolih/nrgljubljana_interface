@@ -64,19 +64,21 @@ namespace nrgljubljana_interface {
     h5_write(c, "suffix", suffix);
     h5_write(c, "type", type);
 
-    std::vector<std::string> h_block, h_op;
+    std::vector<std::string> h_block, h_op, h_op_imag;
     std::vector<long> h_i, h_j;
-    for (auto const &[e, op] : t.hartree) {
+    for (auto const &[e, op, op_imag] : t.hartree) {
       h_block.push_back(e.block);
       h_i.push_back(e.i);
       h_j.push_back(e.j);
       h_op.push_back(op);
+      h_op_imag.push_back(op_imag);
     }
     auto h = grp.create_group("hartree");
     h5_write(h, "block", h_block);
     h5_write(h, "i", h_i);
     h5_write(h, "j", h_j);
     h5_write(h, "op", h_op);
+    h5_write(h, "op_imag", h_op_imag);
   }
 
   void h5_read(h5::group g, std::string const &name, correlator_table_t &t) {
@@ -109,15 +111,17 @@ namespace nrgljubljana_interface {
     if (i.size() != n or j.size() != n) corrupt();
     for (std::size_t k = 0; k < n; ++k) t.correlators[correlator[k]].push_back({{block[k], i[k], j[k]}, nrg_name[k], op1[k], op2[k], suffix[k], type[k]});
 
-    std::vector<std::string> h_block, h_op;
+    std::vector<std::string> h_block, h_op, h_op_imag;
     std::vector<long> h_i, h_j;
     auto h = grp.open_group("hartree");
     h5_read(h, "block", h_block);
     h5_read(h, "i", h_i);
     h5_read(h, "j", h_j);
     h5_read(h, "op", h_op);
-    if (h_i.size() != h_block.size() or h_j.size() != h_block.size() or h_op.size() != h_block.size()) corrupt();
-    for (std::size_t k = 0; k < h_block.size(); ++k) t.hartree.push_back({{h_block[k], h_i[k], h_j[k]}, h_op[k]});
+    h5_read(h, "op_imag", h_op_imag);
+    if (h_i.size() != h_block.size() or h_j.size() != h_block.size() or h_op.size() != h_block.size() or h_op_imag.size() != h_block.size())
+      corrupt();
+    for (std::size_t k = 0; k < h_block.size(); ++k) t.hartree.push_back({{h_block[k], h_i[k], h_j[k]}, h_op[k], h_op_imag[k]});
   }
 
 } // namespace nrgljubljana_interface

@@ -94,7 +94,8 @@ TEST(SolverConstruction, ShippedModels) {
     EXPECT_EQ(S.Delta_w.block_names(), names(e.gf)) << label;
     ASSERT_TRUE(S.G_w) << label;
     EXPECT_EQ(S.G_w->block_names(), names(e.gf)) << label;
-    EXPECT_TRUE(S.correlator_table().correlators.empty()) << label;
+    EXPECT_TRUE(S.correlator_table().has_self_energy()) << label;
+    EXPECT_TRUE(S.correlator_table().correlators.contains("chi_NN")) << label;
   }
 }
 
@@ -163,12 +164,6 @@ TEST(SolverConstruction, ModelErrorFromNrgLjubljana) {
   auto const e = error_of([&] { make_solver(file.string(), "QSZ"); });
   EXPECT_TRUE(contains(e, "impuritybasis must not repeat an orbital")) << e;
   EXPECT_TRUE(contains(e, file.string())) << e;
-}
-
-TEST(SolverConstruction, SolveRefused) {
-  auto S       = make_solver("SIAM", "QS");
-  auto const e = error_of([&] { S.solve(solve_params_t{}); });
-  EXPECT_TRUE(contains(e, "not implemented yet")) << e;
 }
 
 TEST(SolverConstruction, H5RoundTripWithoutModelFiles) {

@@ -17,9 +17,10 @@ namespace nrgljubljana_interface::nrg {
   };
 
   /**
-   * Broaden the bins of several twists onto the mesh points and average them over the twists (real part of the
-   * bins). The result holds one value per mesh point.
+   * Broaden one part of the bins of several twists onto the mesh points and average it over the twists.
+   * The result holds one value per mesh point. part_t::imag requires complex spectra.
    */
-  std::vector<double> broaden(std::vector<spectrum_bins_t const *> const &twists, std::vector<double> const &mesh, broadening_t const &b);
+  std::vector<double> broaden(std::vector<spectrum_bins_t const *> const &twists, std::vector<double> const &mesh, broadening_t const &b,
+                              part_t part = part_t::real);
 
 } // namespace nrgljubljana_interface::nrg

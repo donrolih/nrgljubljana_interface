@@ -7,11 +7,12 @@
 
 namespace nrgljubljana_interface::nrg {
 
-  std::vector<double> broaden(std::vector<spectrum_bins_t const *> const &twists, std::vector<double> const &mesh, broadening_t const &b) {
+  std::vector<double> broaden(std::vector<spectrum_bins_t const *> const &twists, std::vector<double> const &mesh, broadening_t const &b,
+                              part_t part) {
     if (twists.empty()) throw std::invalid_argument("broaden: no twists");
     std::vector<NRG::Numerics::SpectrumBins> bins;
     bins.reserve(twists.size());
-    for (auto const *t : twists) bins.push_back(to_nrg(*t, part_t::real));
+    for (auto const *t : twists) bins.push_back(to_nrg(*t, part));
 
     NRG::Numerics::BroadeningOptions options{};
     options.alpha             = b.alpha;

@@ -133,7 +133,8 @@ namespace nrgljubljana_interface {
     /**
      * @brief Solve the impurity problem with the given options.
      *
-     * @details Not available for models yet: the options and parameters are checked, then the call throws.
+     * @details Discretizes Delta_w into the chains of the twists on rank 0 (discretize), solves the twists on the ranks
+     * in a run directory they share (solve_chain), then every rank reads all twists and processes them.
      *
      * @param solve_params Parameters specific to the NRGLjubljana run.
      * @param options What to compute and return.
@@ -264,6 +265,9 @@ namespace nrgljubljana_interface {
 
     // The files of the twist of the chain, for the prepared solve parameters and options
     calculation_files_t twist_files(twist_chain_t const &chain);
+
+    // Solve the twist of the chain in directory dir (which must exist) and read its results
+    twist_result_t run_twist(twist_chain_t const &chain, calculation_files_t const &files, std::string const &dir);
 
    public:
     /// Parameters used for the solver construction.

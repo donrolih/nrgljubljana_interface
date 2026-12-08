@@ -105,7 +105,7 @@ namespace nrgljubljana_interface {
 
     /// A local one-body term added to the model's Hamiltonian: block name to a Hermitian matrix of the block's size
     /// (levels, hopping between orbitals); a block not given is zero. The DMFT loop sets it to the on-site energy minus μ.
-    std::map<std::string, nda::matrix<std::complex<double>>> h_loc;
+    std::map<std::string, nda::matrix<std::complex<double>>> h_loc = {};
 
     bool operator==(solve_params_t const &) const = default;
 

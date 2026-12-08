@@ -36,6 +36,7 @@
 #include <utility>
 #include <vector>
 
+#include <itertools/itertools.hpp>
 #include <mpi/mpi.hpp>
 #include <mpi/string.hpp>
 #include <nda/mpi.hpp>
@@ -67,6 +68,15 @@ namespace nrgljubljana_interface {
       }
       if (comm.size() > 1) mpi::broadcast(error, comm, 0);
       if (not error.empty()) TRIQS_RUNTIME_ERROR << error;
+    }
+
+    // Raise the error of the lowest rank that has one on every rank, with prefix and suffix; nothing if no rank has one
+    void raise_on_every_rank(std::string error, mpi::communicator const &comm, std::string const &prefix, std::string const &suffix) {
+      long first = error.empty() ? long(comm.size()) : long(comm.rank());
+      if (comm.size() > 1) first = mpi::all_reduce(first, comm, MPI_MIN);
+      if (first == long(comm.size())) return;
+      if (comm.size() > 1) mpi::broadcast(error, comm, int(first));
+      TRIQS_RUNTIME_ERROR << prefix << error << suffix;
     }
 
     void broadcast_strings(std::vector<std::string> &v, mpi::communicator const &comm) {
@@ -324,9 +334,55 @@ namespace nrgljubljana_interface {
   }
 
   void solver_core::solve(solve_params_t const &sp, options_t const &opts) {
+    namespace fs = std::filesystem;
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
     prepare(sp, opts);
-    TRIQS_RUNTIME_ERROR << "solve: solving a model is not implemented yet (model=" << constr_params.model << ", symtype=" << constr_params.symtype
-                        << ")";
+    auto const z = twist_values(options, sp.Nz);
+    result.reset();
+    auto r = result_header(sp, z);
+    container_set::operator=(container_set{});
+
+    // The run directory on rank 0, shared by all ranks; the chains of all twists, discretized on rank 0
+    std::string work;
+    std::vector<twist_chain_t> twist_chains;
+    on_rank_0(comm, [&] {
+      std::cout << "Starting NRG solver\n";
+      work         = fs::absolute(create_tempdir("")).string();
+      twist_chains = chains(z, verbose ? "" : (fs::path(work) / "discretize.log").string());
+    });
+    if (comm.size() > 1) mpi::broadcast(work, comm, 0);
+    broadcast_chains(twist_chains, comm);
+    auto const twist_dir = [&](long k) { return (fs::path(work) / std::to_string(k + 1)).string(); };
+
+    // Each rank solves its twists; an error on any rank is raised on every rank
+    std::string error;
+    try {
+      for (long k : mpi::chunk(itertools::range(long(z.size())), comm)) {
+        fs::create_directory(twist_dir(k));
+        calculation_files_t files;
+        try {
+          files = twist_files(twist_chains[k]);
+        } catch (std::exception const &e) { throw std::runtime_error("the twist z=" + number(z[k]) + ": " + e.what()); }
+        (void)run_twist(twist_chains[k], files, twist_dir(k));
+      }
+    } catch (std::exception const &e) { error = e.what(); }
+    raise_on_every_rank(error, comm, "solve: ", " (the files are in " + work + ")");
+
+    // Every rank reads all twists (the run directory is shared)
+    try {
+      for (long k = 0; k < long(z.size()); ++k)
+        r.twists.push_back(read_twist(twist_dir(k), z[k], selected_spectra(options, correlator_table_), options.fdm, options.energies > 0));
+    } catch (std::exception const &e) { error = e.what(); }
+    raise_on_every_rank(error, comm, "solve: ", " (the files are in " + work + ")");
+
+    finish(r);
+
+    sync();
+    if (comm.rank() == 0 and not keep_temp_dir and not options.keep_workdir) {
+      std::error_code ec;
+      fs::remove_all(work, ec);
+      if (ec) std::cerr << "Warning: failed to remove the run directory " << work << ": " << ec.message() << std::endl;
+    }
   }
 
   // -------------------------------------------------------------------------------
@@ -440,12 +496,28 @@ namespace nrgljubljana_interface {
     if (long(nmax) > c.nmax)
       throw std::invalid_argument("the chain has sites 0.." + std::to_string(c.nmax) + ", the twist z=" + number(c.z) + " needs 0.." + std::to_string(nmax));
     restore_nrg_params_t const restore{nrg_params, nrg_params};
-    auto const lists = apply_options(options, correlator_table_, nrg_params);
-    nrg_params.z     = c.z;
+    bool const complex = c.complex or is_complex(h_loc);
+    auto const lists   = apply_options(options, correlator_table_, nrg_params, complex);
+    nrg_params.z       = c.z;
     set_params();
     nrg_params.Nmax  = int(nmax);
-    auto const param = render_param_file(constr_params, sp, nrg_params, lists, chain_file_route_t{c.complex or is_complex(h_loc)});
+    auto const param = render_param_file(constr_params, sp, nrg_params, lists, chain_file_route_t{complex});
     return calculation_files(model_files_, blocks_, description_.impurity_orbitals, constr_params.symtype, h_loc, param);
+  }
+
+  twist_result_t solver_core::run_twist(twist_chain_t const &chain, calculation_files_t const &files, std::string const &dir) {
+    namespace fs   = std::filesystem;
+    auto const log = [&](std::string const &name) { return verbose ? std::string{} : (fs::path(dir) / name).string(); };
+    write_calculation(dir, files, chain.chain);
+    try {
+      nrg::generate_seed(dir, log("seed.log"));
+    } catch (std::exception const &e) { throw std::runtime_error("the seed of the twist z=" + number(chain.chain.z) + ": " + e.what()); }
+    try {
+      char const *workdir_env = std::getenv("NRG_WORKDIR");
+      auto const scratch      = workdir_env ? fs::absolute(workdir_env).string() : dir;
+      nrg::solve(dir, scratch, log("solve.log"));
+      return read_twist(dir, chain.chain.z, selected_spectra(options, correlator_table_), options.fdm, options.energies > 0);
+    } catch (std::exception const &e) { throw std::runtime_error("the twist z=" + number(chain.chain.z) + ": " + e.what()); }
   }
 
   calculation_files_t solver_core::calculation(twist_chain_t const &chain, solve_params_t const &sp, options_t const &opts) {
@@ -467,17 +539,9 @@ namespace nrgljubljana_interface {
       files = twist_files(chain);
     } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << "solve_chain: " << e.what(); }
     auto const dir = fs::absolute(create_tempdir("")).string();
-    auto const log = [&](std::string const &name) { return verbose ? std::string{} : (fs::path(dir) / name).string(); };
     twist_result_t t;
     try {
-      write_calculation(dir, files, chain.chain);
-      try {
-        nrg::generate_seed(dir, log("seed.log"));
-      } catch (std::exception const &e) { throw std::runtime_error("the seed of the twist z=" + number(chain.chain.z) + ": " + e.what()); }
-      char const *workdir_env = std::getenv("NRG_WORKDIR");
-      auto const scratch      = workdir_env ? fs::absolute(workdir_env).string() : dir;
-      nrg::solve(dir, scratch, log("solve.log"));
-      t = read_twist(dir, chain.chain.z, selected_spectra(options, correlator_table_), options.fdm, options.energies > 0);
+      t = run_twist(chain, files, dir);
     } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << "solve_chain: " << e.what() << " (the files are in " << dir << ")"; }
     if (not keep_temp_dir and not options.keep_workdir) {
       std::error_code ec;

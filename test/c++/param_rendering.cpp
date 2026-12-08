@@ -116,6 +116,19 @@ TEST(ParamRendering, SubsetOfCorrelators) {
   EXPECT_EQ(names(p.at("ops")), names("n_d n_d^2 hop0 A_d"));
 }
 
+// The imaginary part of an off-diagonal Hartree term is requested only in a complex run
+TEST(ParamRendering, HartreeImaginaryPart) {
+  auto t = siam_qs();
+  t.hartree.push_back({{"imp", 0, 1}, "SigmaHartree_d_a", "SigmaHartree_d_a_im"});
+  nrg_params_t np;
+  EXPECT_EQ(names(apply_options({}, t, np).ops), names("n_d n_d^2 hop0 A_d self_d sigma_d SigmaHartree SigmaHartree_d_a"));
+  EXPECT_EQ(names(apply_options({}, t, np, true).ops),
+            names("n_d n_d^2 hop0 A_d self_d sigma_d SigmaHartree SigmaHartree_d_a SigmaHartree_d_a_im"));
+  options_t req;
+  req.correlators = std::vector<std::string>{"G"};
+  EXPECT_EQ(names(apply_options(req, t, np, true).ops), names("n_d n_d^2 hop0 A_d"));
+}
+
 TEST(ParamRendering, FdmWithoutCorrelators) {
   auto const t = siam_qs();
   nrg_params_t np;

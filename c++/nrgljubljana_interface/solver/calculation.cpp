@@ -162,7 +162,7 @@ namespace nrgljubljana_interface {
         singlet("SZ" + x, "spinz[" + o + "]", true);
         singlet("n_" + x + "_u", "number[" + o + ", UP]", true);
         singlet("n_" + x + "_d", "number[" + o + ", DO]", true);
-      } else {
+      } else if (symtype == "QS") {
         t += "mtTripletOp[\"sigma_" + x + "\", " + o + "];\n";
       }
     }
@@ -172,18 +172,25 @@ namespace nrgljubljana_interface {
       for (auto const &b : blocks) {
         auto const n = long(b.components.size());
         for (long i = 0; i < n; ++i)
-          for (long j = 0; j < n; ++j) {
+          for (long j = i; j < n; ++j) {
             auto const &ci = b.components[i];
-            auto const &cj = b.components[j];
             auto const oi  = orbitals.at(ci.orbital);
-            auto const oj  = orbitals.at(cj.orbital);
-            auto name      = "SigmaHartree_" + operator_suffix(oi) + (i == j ? "" : "_" + operator_suffix(oj)) + spin_suffix(ci.spin);
+            auto const oj  = orbitals.at(b.components[j].orbital);
+            // S = {[o_i, Hint], o_j†}, averaged over the spins of the block
             std::vector<std::string> terms;
-            for (auto const &s : spins_of(ci.spin))
-              terms.push_back("antikomutator[komutator[" + hint + ", " + orbital_operator(oi, "CR", s) + "], " + orbital_operator(oj, "AN", s) + "]");
-            auto const op = terms.size() == 1 ? "Expand[" + terms.front() + "]" : "Expand[(" + join(terms, " + ") + ") / " + std::to_string(terms.size()) + "]";
-            singlet(name, op, false);
-            result.hartree.push_back({{b.name, i, j}, name});
+            for (auto const &sp : spins_of(ci.spin))
+              terms.push_back("antikomutator[komutator[" + orbital_operator(oi, "AN", sp) + ", " + hint + "], " + orbital_operator(oj, "CR", sp) + "]");
+            auto const S    = terms.size() == 1 ? terms.front() : "(" + join(terms, " + ") + ") / " + std::to_string(terms.size());
+            auto const base = "SigmaHartree_" + operator_suffix(oi) + (i == j ? "" : "_" + operator_suffix(oj));
+            auto const spin = spin_suffix(ci.spin);
+            if (i == j) {
+              singlet(base + spin, "Expand[" + S + "]", false);
+              result.hartree.push_back({{b.name, i, j}, base + spin, ""});
+            } else {
+              singlet(base + spin, "Expand[(" + S + " + conj[" + S + "]) / 2]", false);
+              singlet(base + "_im" + spin, "Expand[(" + S + " - conj[" + S + "]) / (2 I)]", false);
+              result.hartree.push_back({{b.name, i, j}, base + spin, base + "_im" + spin});
+            }
           }
       }
     return result;
@@ -199,6 +206,34 @@ namespace nrgljubljana_interface {
       for (auto const &name : defined_operators(*operators_text))
         if (std::find(t.ops.begin(), t.ops.end(), name) == t.ops.end()) t.ops.push_back(name);
     t.hartree = io.hartree;
+
+    auto const entry = [](block_element_t const &e, std::string const &op1, std::string const &op2, std::string const &suffix,
+                          std::string const &type) {
+      return correlator_entry_t{e, op1 + "-" + op2 + (suffix.empty() ? "" : "-" + suffix), op1, op2, suffix, type};
+    };
+    std::pair<char const *, char const *> const gf_ops[] = {{"A_", "A_"}, {"self_", "A_"}, {"A_", "self_"}, {"self_", "self_"}};
+    for (auto const &b : blocks) {
+      auto const n = long(b.components.size());
+      for (long i = 0; i < n; ++i)
+        for (long j = 0; j < n; ++j) {
+          auto const xi     = operator_suffix(orbitals.at(b.components[i].orbital));
+          auto const xj     = operator_suffix(orbitals.at(b.components[j].orbital));
+          auto const suffix = spin_suffix(b.components[i].spin);
+          for (int k = 0; k < 4; ++k)
+            t.correlators[gf_correlators[k]].push_back(
+               entry({b.name, i, j}, gf_ops[k].first + xi, gf_ops[k].second + xj, suffix.empty() ? "" : suffix.substr(1), "d"));
+        }
+    }
+    auto const n = long(orbitals.size());
+    for (long k = 0; k < n; ++k)
+      for (long l = 0; l < n; ++l) {
+        auto const xk = operator_suffix(orbitals[k]), xl = operator_suffix(orbitals[l]);
+        t.correlators["chi_NN"].push_back(entry({"imp", k, l}, "n_" + xk, "n_" + xl, "", "s"));
+        if (symtype == "QSZ")
+          t.correlators["chi_SS"].push_back(entry({"imp", k, l}, "SZ" + xk, "SZ" + xl, "", "s"));
+        else if (symtype == "QS")
+          t.correlators["chi_SS"].push_back(entry({"imp", k, l}, "sigma_" + xk, "sigma_" + xl, "", "t"));
+      }
     return t;
   }
 

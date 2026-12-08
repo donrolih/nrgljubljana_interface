@@ -1,5 +1,6 @@
 #include "./process.hpp"
 
+#include "./collect.hpp"
 #include "../dmft/self_energy.hpp"
 #include "../nrg/broadening.hpp"
 #include "../nrg/convert.hpp"
@@ -50,12 +51,29 @@ namespace nrgljubljana_interface {
           if (it == t.spectra.end()) throw std::runtime_error("the result holds no bins of " + entry.nrg_name + " (correlator " + name + ")");
           twists.push_back(&it->second);
         }
-        auto const density = nrg::broaden(twists, points, b);
+        bool const complex = twists.front()->is_complex;
+        for (auto const *t : twists)
+          if (t->is_complex != complex) throw std::runtime_error("the bins of " + entry.nrg_name + " are complex in some twists and real in others");
 
+        // The correlator of a weight A: Im = g(A), Re = KK(g(A)); a complex weight A' + i A'' gives
+        // Re = KK(g(A')) - g(A''), Im = g(A') + KK(g(A''))
         bool const fermionic = entry.type == "d" or entry.type == "q";
-        std::vector<double> im(density.size());
-        for (std::size_t k = 0; k < density.size(); ++k) im[k] = fermionic ? -std::numbers::pi * density[k] : density[k];
-        auto const re = nrg::kramers_kronig(points, im);
+        auto const g_of      = [&](std::vector<double> density) {
+          if (fermionic)
+            for (auto &x : density) x *= -std::numbers::pi;
+          return density;
+        };
+        auto const g_re = g_of(nrg::broaden(twists, points, b));
+        auto re         = nrg::kramers_kronig(points, g_re);
+        auto im         = g_re;
+        if (complex) {
+          auto const g_im = g_of(nrg::broaden(twists, points, b, nrg::part_t::imag));
+          auto const kk   = nrg::kramers_kronig(points, g_im);
+          for (std::size_t k = 0; k < points.size(); ++k) {
+            re[k] -= g_im[k];
+            im[k] += kk[k];
+          }
+        }
 
         auto &gb = g[block_index(s, entry.element.block)];
         nrg::from_table({points, re}, gb, entry.element.i, entry.element.j, nrg::part_t::real);
@@ -64,20 +82,32 @@ namespace nrgljubljana_interface {
       return g;
     }
 
-    // Twist average of the expectation value of the Hartree operator of each element, constant in frequency
+    // Twist average of the expectation value of one operator
+    double expectation_value(result_t const &r, std::string const &op) {
+      double value = 0;
+      for (auto const &t : r.twists) {
+        auto const it = t.customfdm.find(op);
+        if (it == t.customfdm.end()) throw std::runtime_error("expectation value " + op + " of a Hartree term not in customfdm");
+        value += it->second;
+      }
+      return value / double(r.twists.size());
+    }
+
+    // The Hartree term of each element, constant in frequency: the twist averages of the expectation values of its
+    // operators, the imaginary part only in a complex run; (j, i) the complex conjugate of (i, j)
     g_w_t Hartree_term(result_t const &r, triqs::mesh::refreq_log const &mesh) {
       auto const &m = r.correlator_table;
       auto Hartree  = zero_gf(mesh, m.gf);
-      for (auto const &[e, op] : m.hartree) {
-        double value = 0;
-        for (auto const &t : r.twists) {
-          auto const it = t.customfdm.find(op);
-          if (it == t.customfdm.end()) throw std::runtime_error("expectation value " + op + " of a Hartree term not in customfdm");
-          value += it->second;
-        }
-        value /= double(r.twists.size());
+      bool complex  = false;
+      for (auto const &t : r.twists) complex = complex or is_complex_run(t.param);
+      for (auto const &[e, op, op_imag] : m.hartree) {
+        dcomplex value = expectation_value(r, op);
+        if (complex and not op_imag.empty()) value += dcomplex{0, expectation_value(r, op_imag)};
         auto &hb = Hartree[block_index(m.gf, e.block)];
-        for (auto w : mesh) hb[w](e.i, e.j) = value;
+        for (auto w : mesh) {
+          hb[w](e.i, e.j) = value;
+          if (e.i != e.j) hb[w](e.j, e.i) = std::conj(value);
+        }
       }
       return Hartree;
     }
