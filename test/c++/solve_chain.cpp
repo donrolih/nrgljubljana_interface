@@ -1,7 +1,11 @@
 // One twist through the calculation directory, the seed and NRG Ljubljana (solve_chain): the expectation values of
 // the SIAM at particle-hole symmetry, with the level in the model's Heps or in h_loc; at U = 0 G from the bins against
-// the exact resolvent of the chain; the Hartree terms against identities of the expectation values.
+// the exact resolvent of the chain; the Hartree terms against identities of the expectation values; a side-coupled
+// model at U != 0 against NRG Ljubljana's built-in model SIDE.
 
+#include <nrgljubljana_interface/nrg/chain.hpp>
+#include <nrgljubljana_interface/solver/calculation.hpp>
+#include <nrgljubljana_interface/solver/collect.hpp>
 #include <nrgljubljana_interface/solver_core.hpp>
 
 #include <triqs/test_tools/gfs.hpp>
@@ -14,6 +18,7 @@
 #include <fstream>
 #include <map>
 #include <numbers>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -253,6 +258,68 @@ TEST(SolveChain, NonInteracting) {
     auto const t     = S.solve_chain(chain(S, c, {{0}}, false), u0_params({{"U1", 0}, {"Ua", 0}}, {{"imp", h_loc}}));
     expect_resolvent(S, t, {{"imp", h_loc}}, c, "side-coupled");
   }
+}
+
+// A dot a[] side-coupled to d[], at U != 0: the model Hint = U1 hubbard[d[]] + Ua hubbard[a[]] with h_loc against
+// the built-in model SIDE (delta n + U/2 (n - 1)^2 on each dot, t hop[d[], a[]]), solved from the same chain and
+// param. U/2 (n - 1)^2 = U hubbard - U/2 n + U/2, so h_loc has delta - U/2 on the diagonal and t off it; the energies
+// differ by the constant. The expectation values and G of every element from the bins must agree.
+TEST(SolveChain, SideCoupledAgainstSide) {
+  scratch_dir const dir("side");
+  std::ofstream(dir.path / "side.m") << "def1ch[2];\nHint = U1 hubbard[d[]] + Ua hubbard[a[]];\n";
+  auto S = make_solver((dir.path / "side.m").string(), "QS", 4);
+  double const U = 0.3, delta = -0.12, t = 0.07;
+  coefficients_t c{cmat({{0.31}}), {}, {}};
+  for (int n = 0; n <= 4; ++n) {
+    c.E.push_back(cmat({{std::pow(2.0, -0.5 * n) * 0.1 * std::cos(n + 1.0)}}));
+    c.T.push_back(cmat({{std::pow(2.0, -0.5 * n) * 0.5}}));
+  }
+  auto const twist = chain(S, c, {{0}}, false);
+  auto sp          = u0_params({{"U1", U}, {"Ua", U}}, {{"imp", cmat({{delta - U / 2, t}, {t, delta - U / 2}})}});
+  sp.keep          = 1500;
+  sp.keepenergy    = 8;
+  auto const model = S.solve_chain(twist, sp);
+
+  // The same param with model=SIDE and its parameters; without the operators of the model's Hint
+  auto files = S.calculation(twist, sp);
+  std::istringstream in(files.param.substr(files.param.find("[param]")));
+  std::string param = "[extra]\nU=" + std::to_string(U) + "\ndelta=" + std::to_string(delta) + "\nt=" + std::to_string(t) + "\n", line;
+  auto const uses_hint = [](std::string const &name) { return name.starts_with("self_") or name.starts_with("SigmaHartree"); };
+  while (std::getline(in, line)) {
+    if (line == "model=model.m") line = "model=SIDE";
+    for (auto const *key : {"ops=", "specd="})
+      if (line.starts_with(key)) {
+        std::istringstream words(line.substr(std::string(key).size()));
+        std::string word, kept = key;
+        while (words >> word)
+          if (not uses_hint(word) and word.find("-self_") == std::string::npos) kept += word + " ";
+        line = kept;
+      }
+    param += line + "\n";
+  }
+  files.param = param;
+  std::istringstream ops(files.operators);
+  files.operators.clear();
+  while (std::getline(ops, line))
+    if (line.find("Hint") == std::string::npos) files.operators += line + "\n";
+  auto const side = (dir.path / "builtin").string();
+  std::filesystem::create_directories(side);
+  write_calculation(side, files, twist.chain);
+  nrg::generate_seed(side, side + "/seed.log");
+  nrg::solve(side, side, side + "/solve.log");
+  std::map<std::string, std::string> spectra;
+  for (auto const &[name, file] : selected_spectra(options_t{}, S.correlator_table()))
+    if (name.starts_with("A_") and name.find("-A_") != std::string::npos) spectra[name] = file;
+  auto const builtin = read_twist(side, 1, spectra, true, false);
+
+  for (auto const *name : {"n_d", "n_a", "n_d^2", "n_a^2", "hop0"})
+    EXPECT_NEAR(model.customfdm.at(name), builtin.customfdm.at(name), 1e-8) << name;
+  EXPECT_EQ(spectra.size(), 4u);
+  for (auto const &[name, file] : spectra)
+    for (auto const z : {dcomplex(0.02, 0.05), dcomplex(0.15, 0.2), dcomplex(-0.3, 0.1)}) {
+      auto const a = from_bins(model.spectra.at(name), z), b = from_bins(builtin.spectra.at(name), z);
+      EXPECT_LT(std::abs(a - b), 1e-8 * std::abs(b)) << name << " at z=" << z;
+    }
 }
 
 // Σ_H from the Hartree singlets: for Hint = U12 n_d1 n_d2, Σ_H[0,0] = U12 <n_d2>, Σ_H[1,1] = U12 <n_d1> and
