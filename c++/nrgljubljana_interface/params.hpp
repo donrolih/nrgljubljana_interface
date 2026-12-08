@@ -22,35 +22,26 @@
 #pragma once
 #include "./types.hpp"
 
+#include <map>
+#include <string>
+
 namespace nrgljubljana_interface {
 
   /// Construction parameters for the NRGLjubljana solver.
   struct constr_params_t {
 
-    /// Path to the template library (defaults to the bundled templates).
-    std::string templatedir = NRGIF_TEMPLATE_DIR;
-
-    /// Impurity model to solve (selects a template directory).
+    /// Impurity model: a name looked up in modeldir, the path of a model directory, or the path of a model file
+    /// (ending in .m)
     std::string model = "SIAM";
 
-    /// Symmetry type (NRGLjubljana symmetry code, e.g. QS, QSZ, ISO).
+    /// Directory of the named models; empty for $NRGIF_MODEL_DIR if set, else the installed models
+    std::string modeldir = "";
+
+    /// Symmetry type (NRGLjubljana symmetry code: QS, QSZ or ISO).
     std::string symtype = "QS";
 
-    /**
-     * @brief Resolve the template directory for the chosen model and symmetry.
-     *
-     * @details Returns ``templatedir/model/symtype``, with the ``$NRGIF_TEMPLATE_DIR``
-     * environment variable overriding ``templatedir`` when set.
-     *
-     * @return Absolute path to the model/symmetry template directory.
-     */
-    [[nodiscard]] std::string get_model_dir() const {
-      if (const char *env_tdir = std::getenv("NRGIF_TEMPLATE_DIR")) {
-        return std::string{env_tdir} + "/" + model + "/" + symtype;
-      } else {
-        return templatedir + "/" + model + "/" + symtype;
-      }
-    }
+    /// New names of blocks, from their default names (QS, ISO: imp; QSZ: up, dn)
+    std::map<std::string, std::string> block_names = {};
 
     /// Maximum frequency of the logarithmic mesh.
     double mesh_max = 10;
@@ -60,42 +51,6 @@ namespace nrgljubljana_interface {
 
     /// Common ratio of the geometric (logarithmic) frequency mesh.
     double mesh_ratio = 1.05;
-
-    /// Use a spin-polarized Wilson chain.
-    bool polarized = false;
-
-    /// Use a 2x2 spin structure in the Wilson chain.
-    bool pol2x2 = false;
-
-    /// Include channel-mixing terms in the Wilson chain.
-    bool rungs = false;
-
-    /// Operators whose expectation values are to be calculated.
-    std::string ops = "";
-
-    /// Spectral functions of singlet operators to compute.
-    std::string specs = "";
-
-    /// Spectral functions of doublet operators to compute.
-    std::string specd = "";
-
-    /// Spectral functions of triplet operators to compute.
-    std::string spect = "";
-
-    /// Spectral functions of quadruplet operators to compute.
-    std::string specq = "";
-
-    /// Spectral functions of orbital-triplet operators to compute.
-    std::string specot = "";
-
-    /// Susceptibilities to compute.
-    std::string specchit = "";
-
-    /// 3-leg vertex functions to compute.
-    std::string specv3 = "";
-
-    /// List of model parameters that need to be specified.
-    std::string params = "";
 
     /// Write constr_params_t to HDF5.
     friend void h5_write(h5::group h5group, std::string subgroup_name, constr_params_t const &cp);

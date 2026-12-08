@@ -23,18 +23,18 @@ namespace nrgljubljana_interface::dmft {
 
     using detail::number;
 
-    long block_index(templates::block_structure_t const &s, std::string const &name) {
+    long block_index(block_sizes_t const &s, std::string const &name) {
       for (long b = 0; b < long(s.size()); ++b)
         if (s[b].first == name) return b;
       throw std::invalid_argument("dmft_loop: block " + name + " is not in the structure of G");
     }
 
-    void check_options(loop_params_t const &p, templates::manifest_t const &m) {
+    void check_options(loop_params_t const &p, correlator_table_t const &t) {
       std::string const pre = "dmft_loop: ";
-      validate_options(p.options, m);
+      validate_options(p.options, t);
       if (not p.options.fdm or not p.options.broaden) throw std::invalid_argument(pre + "the options must have fdm and broaden");
-      auto const selected = selected_correlators(p.options, m);
-      for (auto const *name : templates::gf_correlators)
+      auto const selected = selected_correlators(p.options, t);
+      for (auto const *name : gf_correlators)
         if (std::find(selected.begin(), selected.end(), name) == selected.end())
           throw std::invalid_argument(pre + "the options must select " + name + " (G, F_l, F_r and I give Σ)");
       if (not p.options.z.empty()) {
@@ -46,14 +46,15 @@ namespace nrgljubljana_interface::dmft {
       }
     }
 
-    void check_manifest(templates::manifest_t const &m, solve_params_t const &sp) {
+    void check_model(impurity_model_t const &m, solve_params_t const &sp) {
       std::string const pre = "dmft_loop: ";
-      if (not m.has_self_energy()) throw std::invalid_argument(pre + "the template does not give G, F_l, F_r and I");
-      if (m.delta != m.gf) throw std::invalid_argument(pre + "the template's Δ and G have different block structures");
-      for (auto const &[block, n] : m.gf)
+      if (not m.correlators.has_self_energy()) throw std::invalid_argument(pre + "the model does not give G, F_l, F_r and I");
+      if (m.correlators.gf != models::gf_struct(m.blocks))
+        throw std::invalid_argument(pre + "the correlators of the model and its blocks have different block structures");
+      for (auto const &[block, n] : m.correlators.gf)
         for (long i = 0; i < n; ++i)
-          if (not m.levels.contains(templates::block_element_t{block, i, i}))
-            throw std::invalid_argument(pre + "the manifest has no [levels] entry for " + block + "[" + std::to_string(i) + "," + std::to_string(i) + "]");
+          if (not m.levels.contains(block_element_t{block, i, i}))
+            throw std::invalid_argument(pre + "the model has no level for " + block + "[" + std::to_string(i) + "," + std::to_string(i) + "]");
       for (auto const &[element, name] : m.levels)
         if (sp.model_parameters.contains(name))
           throw std::invalid_argument(pre + "the model parameter " + name + " is an impurity level, set by the loop from the on-site energy and μ");
@@ -139,15 +140,15 @@ namespace nrgljubljana_interface::dmft {
   }
 
   void dmft_loop::setup() {
-    auto const &m = solver_.manifest();
-    check_options(params_, m);
-    check_manifest(m, params_.solve_params);
+    auto const &m = solver_.model();
+    check_model(m, params_.solve_params);
+    check_options(params_, m.correlators);
     if (not(std::isfinite(params_.Gamma_floor) and params_.Gamma_floor >= 0) or not(std::isfinite(params_.Sigma_floor) and params_.Sigma_floor >= 0))
       throw std::invalid_argument("dmft_loop: the floors must be finite and >= 0");
     if (mixer_.moves_mu(std::numeric_limits<long>::max()) and not mu_control_.params().goal)
       throw std::invalid_argument("dmft_loop: the mixer moves μ, which needs a μ control with a goal");
-    onsite_    = lattice_.onsite_energy(m.gf);
-    degeneracy_ = m.degeneracy;
+    onsite_     = lattice_.onsite_energy(models::gf_struct(m.blocks));
+    degeneracy_ = models::degeneracy(m.blocks);
     if (not params_.run_dir.empty()) on_rank_0(solver_.communicator(), [&] { std::filesystem::create_directories(params_.run_dir); });
   }
 
@@ -157,11 +158,11 @@ namespace nrgljubljana_interface::dmft {
   }
 
   solve_params_t dmft_loop::with_levels(double mu) const {
-    auto const &m = solver_.manifest();
+    auto const &m = solver_.model();
     auto sp       = params_.solve_params;
     std::map<std::string, double> set;
     for (auto const &[e, name] : m.levels) {
-      long const b       = block_index(m.gf, e.block);
+      long const b       = block_index(m.correlators.gf, e.block);
       double const value = onsite_[b](e.i, e.i).real() - mu;
       if (auto const it = set.find(name); it != set.end()) {
         if (std::abs(it->second - value) > 1e-12 * std::max(1.0, std::abs(value)))
@@ -175,7 +176,7 @@ namespace nrgljubljana_interface::dmft {
   }
 
   void dmft_loop::initialize(std::complex<double> Sigma0, double mu0) {
-    g_w_t S{solver_.mesh(), solver_.manifest().gf};
+    g_w_t S{solver_.mesh(), models::gf_struct(solver_.model().blocks)};
     for (long b = 0; b < long(S.size()); ++b) {
       auto &d = S[b].data();
       d       = 0;
@@ -187,8 +188,7 @@ namespace nrgljubljana_interface::dmft {
 
   void dmft_loop::initialize(g_w_t const &Sigma0, double mu0) {
     if (not std::isfinite(mu0)) throw std::invalid_argument("dmft_loop: μ0 must be finite, got " + number(mu0));
-    auto const &m = solver_.manifest();
-    g_w_t const reference{solver_.mesh(), m.gf};
+    g_w_t const reference{solver_.mesh(), models::gf_struct(solver_.model().blocks)};
     detail::check_same_structure(Sigma0, reference, "dmft_loop", "Sigma0", "G");
     auto const Sigma         = causal_projection(Sigma0, params_.Sigma_floor).first;
     auto const [G0, Delta0]  = lattice_.self_consistency(Sigma, mu0);
@@ -240,7 +240,7 @@ namespace nrgljubljana_interface::dmft {
       differences.emplace_back("the mixer (stored \"" + m + "\", now \"" + mixer_.description() + "\")");
     if (auto const l = stored_string("lattice"); l != lattice_.description())
       differences.emplace_back("the lattice (stored \"" + l + "\", now \"" + lattice_.description() + "\")");
-    if (stored_string("manifest") != solver_.manifest().text) differences.emplace_back("the template's manifest");
+    if (stored_string("model") != solver_.model().text) differences.emplace_back("the model");
     triqs::mesh::refreq_log mesh;
     h5::read(params, "mesh", mesh);
     if (not(mesh == solver_.mesh())) differences.emplace_back("the mesh");
@@ -279,12 +279,12 @@ namespace nrgljubljana_interface::dmft {
     auto file = open_checkpoint(run_dir);
     h5::group const root(file);
     auto const params = root.open_group("params");
-    std::string manifest;
-    h5::read(params, "manifest", manifest);
+    std::string model;
+    h5::read(params, "model", model);
     triqs::mesh::refreq_log mesh;
     h5::read(params, "mesh", mesh);
-    if (manifest != solver_.manifest().text or not(mesh == solver_.mesh()))
-      throw std::invalid_argument("dmft_loop: the run in " + run_dir + " has another template or mesh");
+    if (model != solver_.model().text or not(mesh == solver_.mesh()))
+      throw std::invalid_argument("dmft_loop: the run in " + run_dir + " has another model or mesh");
     double mu_next = 0;
     h5::read(root.open_group("loop"), "mu_next", mu_next);
     g_w_t Delta_mix;
@@ -332,7 +332,7 @@ namespace nrgljubljana_interface::dmft {
 
     // 7: convergence
     block_matrices_t h_imp;
-    for (auto const &[block, size] : solver_.manifest().gf) {
+    for (auto const &[block, size] : models::gf_struct(solver_.model().blocks)) {
       nda::matrix<std::complex<double>> h(size, size);
       h = 0;
       for (long i = 0; i < size; ++i) h(i, i) = -mu_;
@@ -434,7 +434,7 @@ namespace nrgljubljana_interface::dmft {
       h5_write(params, "convergence", convergence_.params());
       h5::write(params, "mixer", mixer_.description());
       h5::write(params, "lattice", lattice_.description());
-      h5::write(params, "manifest", solver_.manifest().text);
+      h5::write(params, "model", solver_.model().text);
       h5::write(params, "mesh", solver_.mesh());
 
       auto state = root.create_group("state");

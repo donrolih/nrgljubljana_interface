@@ -73,7 +73,7 @@ class DMFTLoop(_DmftLoop):
     Parameters
     ----------
     solver : Solver
-        The impurity solver; its template must give the impurity levels in [levels].
+        The impurity solver; its model must give the impurity levels and G, F_l, F_r and I.
     lattice : BetheLattice, TabulatedLattice or CallableLattice
         Copied into the loop.
     mixer : LinearMixer or BroydenMixer

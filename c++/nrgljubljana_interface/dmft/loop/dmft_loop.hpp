@@ -62,15 +62,15 @@ namespace nrgljubljana_interface::dmft {
   void h5_read(h5::group g, std::string const &name, step_result_t &r);
 
   /**
-   * The DMFT loop. One step: the impurity levels ⟨h⟩_ii − μ from the manifest's [levels]; the solve with Δ; Σ
+   * The DMFT loop. One step: the impurity levels ⟨h⟩_ii − μ in the model parameters of the levels; the solve with Δ; Σ
    * made causal; G_loc at μ; μ_next from the μ control; (G_loc, Δ_out) at μ_next; the convergence status with
    * G_imp = impurity_gf(Δ, Σ, −μ); Γ and Γ_out mixed and the next Δ from hybridization_from_Gamma. Rank 0 broadcasts
    * Δ_mix, μ_next and the status. When the mixer moves μ, the μ control only measures the filling at μ (status
    * "mixer"), Δ_out is taken at μ, and μ_next comes from the mixer.
    *
    * Without a μ control μ stays fixed and the filling is still measured. Construction throws std::invalid_argument
-   * for options that do not give G, F_l, F_r and I broadened for the full set of z, a manifest without a level for
-   * every diagonal element or with Δ and G of different structure, a level also given as a model parameter, a
+   * for options that do not give G, F_l, F_r and I broadened for the full set of z, a model without G, F_l, F_r and I, without a
+   * level for every diagonal element, or with correlators of another structure than its blocks, a level also given as a model parameter, a
    * lattice that cannot give the on-site energy of the structure, and a mixer that moves μ without a μ control with
    * a goal.
    */
@@ -96,7 +96,7 @@ namespace nrgljubljana_interface::dmft {
      * Continue the run whose checkpoint.h5 is in run_dir: the next step is the iteration after it, with its Δ_mix and
      * μ_next, and the states of the mixer and the convergence test restored. The stored parameters must equal the
      * current ones (solve parameters, options, floors, μ-control and convergence parameters, the descriptions of the
-     * mixer and the lattice, the manifest, the mesh); otherwise std::invalid_argument names each difference, unless
+     * mixer and the lattice, the model, the mesh); otherwise std::invalid_argument names each difference, unless
      * allow_changes, which continues with the current parameters.
      */
     void resume(std::string const &run_dir, bool allow_changes = false);

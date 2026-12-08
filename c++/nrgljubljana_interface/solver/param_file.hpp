@@ -4,7 +4,6 @@
 
 #include "./options.hpp"
 #include "../params.hpp"
-#include "../templates/manifest.hpp"
 
 #include <map>
 #include <string>
@@ -12,18 +11,23 @@
 
 namespace nrgljubljana_interface {
 
+  /// The operator and spectrum lists of a solve, as NRG Ljubljana names them in [param]
+  struct param_lists_t {
+    std::string ops, specs, specd, spect, specq, specot;
+    bool operator==(param_lists_t const &) const = default;
+  };
+
   /// The parameter file ([extra] model parameters and [param]) for the given parameters
-  std::string render_param_file(constr_params_t const &cp, solve_params_t const &sp, nrg_params_t const &np);
+  std::string render_param_file(constr_params_t const &cp, solve_params_t const &sp, nrg_params_t const &np, param_lists_t const &lists);
 
   /**
-   * Set the parameters the options decide.
+   * Set the parameters the options decide, and return the operator and spectrum lists.
    *
-   * Spectrum lists (specs, specd, spect, specq, specot): the NRG correlators of the selected correlators,
-   * by type; savebins on if any are selected. fdm=false: fdm, fdmexpv, dmnrg and cfs off. fdm=true: fdm and fdmexpv
+   * ops: the operators of the table. Spectrum lists (specs, specd, spect, specq, specot): the NRG correlators of the
+   * selected correlators, by type; savebins on if any are selected. fdm=false: fdm, fdmexpv, dmnrg and cfs off. fdm=true: fdm and fdmexpv
    * on. energies > 0: dumpannotated=energies; otherwise dumpannotated is left as is.
    */
-  void apply_options(options_t const &r, templates::manifest_t const &m, std::map<std::string, char> const &correlator_type,
-                     constr_params_t &cp, nrg_params_t &np);
+  param_lists_t apply_options(options_t const &r, correlator_table_t const &t, nrg_params_t &np);
 
   /// The twist values the options solve: their z, or i/Nz for i = 1..Nz
   std::vector<double> twist_values(options_t const &r, int Nz);

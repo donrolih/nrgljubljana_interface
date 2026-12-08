@@ -4,9 +4,7 @@
 
 #include <nrgljubljana_interface/nrg/parameter_file.hpp>
 #include <nrgljubljana_interface/solver/param_file.hpp>
-#include <nrgljubljana_interface/templates/manifest.hpp>
 
-#include <cstdlib>
 #include <iterator>
 #include <set>
 #include <sstream>
@@ -18,18 +16,32 @@ using namespace nrgljubljana_interface;
 
 namespace {
 
-  struct template_t {
-    templates::manifest_t manifest;
-    std::map<std::string, char> correlator_type;
-  };
+  correlator_entry_t entry(std::string const &block, std::string const &op1, std::string const &op2, std::string const &suffix,
+                           std::string const &type) {
+    return {{block, 0, 0}, op1 + "-" + op2 + (suffix.empty() ? "" : "-" + suffix), op1, op2, suffix, type};
+  }
 
-  template_t load(std::string const &name) {
-    auto const *root = std::getenv("NRGIF_TEMPLATE_DIR");
-    if (root == nullptr) throw std::runtime_error("NRGIF_TEMPLATE_DIR is not set");
-    auto const dir = std::string(root) + "/" + name;
-    auto m         = templates::load_manifest(dir);
-    auto check     = templates::check_against_template(m, dir);
-    return {m, check.correlator_type};
+  // The correlators of the SIAM in QS
+  correlator_table_t siam_qs() {
+    return {{{"imp", 1}},
+            {"n_d", "n_d^2", "hop0", "A_d", "self_d", "sigma_d", "SigmaHartree"},
+            {{"G", {entry("imp", "A_d", "A_d", "", "d")}},
+             {"F_l", {entry("imp", "self_d", "A_d", "", "d")}},
+             {"F_r", {entry("imp", "A_d", "self_d", "", "d")}},
+             {"I", {entry("imp", "self_d", "self_d", "", "d")}},
+             {"chi_NN", {entry("imp", "n_d", "n_d", "", "s")}},
+             {"chi_SS", {entry("imp", "sigma_d", "sigma_d", "", "t")}}},
+            {{{"imp", 0, 0}, "SigmaHartree"}}};
+  }
+
+  // The correlators of the SIAM in QSZ: the doublet spectra per spin
+  correlator_table_t siam_qsz() {
+    return {{{"up", 1}, {"dn", 1}},
+            {"n_d", "A_d", "self_d", "SZd", "SigmaHartree-u", "SigmaHartree-d"},
+            {{"G", {entry("dn", "A_d", "A_d", "d", "d"), entry("up", "A_d", "A_d", "u", "d")}},
+             {"chi_NN", {entry("imp", "n_d", "n_d", "", "s")}},
+             {"chi_SS", {entry("imp", "SZd", "SZd", "", "s")}}},
+            {{{"up", 0, 0}, "SigmaHartree-u"}, {{"dn", 0, 0}, "SigmaHartree-d"}}};
   }
 
   // The names of a list value, without their order (NRG matches list entries by name)
@@ -44,20 +56,18 @@ namespace {
     nrg::parameter_sections_t file; // the rendered parameter file, parsed
   };
 
-  rendered_t render(template_t const &t, options_t const &r, nrg_params_t np = {}) {
+  rendered_t render(correlator_table_t const &t, options_t const &r, nrg_params_t np = {}) {
     constr_params_t cp;
-    cp.model   = t.manifest.model;
-    cp.symtype = t.manifest.symtype;
     solve_params_t sp;
     sp.model_parameters = {{"U1", 0.5}, {"eps1", -0.25}};
-    apply_options(r, t.manifest, t.correlator_type, cp, np);
-    return {cp, np, nrg::read_parameter_sections(render_param_file(cp, sp, np), "param")};
+    auto const lists    = apply_options(r, t, np);
+    return {cp, np, nrg::read_parameter_sections(render_param_file(cp, sp, np, lists), "param")};
   }
 
 } // namespace
 
 TEST(ParamRendering, DefaultOptions) {
-  auto const t = load("SIAM/QS");
+  auto const t = siam_qs();
   auto const r = render(t, {});
   auto const &p = r.file.at("param");
   EXPECT_EQ(names(p.at("specd")), names("A_d-A_d self_d-A_d A_d-self_d self_d-self_d"));
@@ -71,6 +81,7 @@ TEST(ParamRendering, DefaultOptions) {
   EXPECT_EQ(p.at("cfs"), "false");
   EXPECT_EQ(p.at("savebins"), "true");
   EXPECT_EQ(p.at("dumpannotated"), "0");
+  EXPECT_EQ(names(p.at("ops")), names("n_d n_d^2 hop0 A_d self_d sigma_d SigmaHartree"));
   EXPECT_EQ(p.at("model"), "SIAM");
   EXPECT_EQ(p.at("symtype"), "QS");
   EXPECT_EQ(r.file.at("extra").at("U1"), "0.5");
@@ -78,7 +89,7 @@ TEST(ParamRendering, DefaultOptions) {
 }
 
 TEST(ParamRendering, ForwardOnly) {
-  auto const t = load("SIAM/QS");
+  auto const t = siam_qs();
   nrg_params_t np;
   np.dmnrg = true;
   np.cfs   = true;
@@ -92,7 +103,7 @@ TEST(ParamRendering, ForwardOnly) {
 }
 
 TEST(ParamRendering, SubsetOfCorrelators) {
-  auto const t = load("SIAM/QS");
+  auto const t = siam_qs();
   options_t req;
   req.correlators = std::vector<std::string>{"G", "chi_NN"};
   auto const p    = render(t, req).file.at("param");
@@ -103,7 +114,7 @@ TEST(ParamRendering, SubsetOfCorrelators) {
 }
 
 TEST(ParamRendering, FdmWithoutCorrelators) {
-  auto const t = load("SIAM/QS");
+  auto const t = siam_qs();
   nrg_params_t np;
   np.fdmexpv = false; // the options decide
   options_t req;
@@ -116,14 +127,14 @@ TEST(ParamRendering, FdmWithoutCorrelators) {
 }
 
 TEST(ParamRendering, EnergiesZeroKeepsLowLevelValue) {
-  auto const t = load("SIAM/QS");
+  auto const t = siam_qs();
   nrg_params_t np;
   np.dumpannotated = 5;
   EXPECT_EQ(render(t, {}, np).file.at("param").at("dumpannotated"), "5");
 }
 
 TEST(ParamRendering, PolarizedSpectra) {
-  auto const t = load("SIAM/QSZ");
+  auto const t = siam_qsz();
   options_t req;
   req.correlators = std::vector<std::string>{"G", "chi_SS"};
   auto const p    = render(t, req).file.at("param");

@@ -8,12 +8,11 @@
 
 namespace nrgljubljana_interface {
 
-  std::map<std::string, std::string> selected_spectra(options_t const &r, templates::manifest_t const &m,
-                                                       std::map<std::string, char> const &correlator_type) {
+  std::map<std::string, std::string> selected_spectra(options_t const &r, correlator_table_t const &t) {
     std::map<std::string, std::string> result;
-    for (auto const &name : selected_correlators(r, m))
-      for (auto const &entry : m.correlators.at(name))
-        result[entry.nrg_name] = nrg::spectrum_file(entry.op1, entry.op2, entry.suffix, correlator_type.at(entry.nrg_name));
+    for (auto const &name : selected_correlators(r, t))
+      for (auto const &entry : t.correlators.at(name))
+        result[entry.nrg_name] = nrg::spectrum_file(entry.op1, entry.op2, entry.suffix, entry.type.at(0));
     return result;
   }
 

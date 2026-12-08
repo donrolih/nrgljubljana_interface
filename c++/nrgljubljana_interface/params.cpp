@@ -25,46 +25,25 @@ namespace nrgljubljana_interface {
 
   void h5_write(h5::group h5group, std::string subgroup_name, constr_params_t const &cp) {
     auto grp = h5group.create_group(subgroup_name);
-    h5_write(grp, "templatedir", cp.templatedir);
     h5_write(grp, "model", cp.model);
+    h5_write(grp, "modeldir", cp.modeldir);
     h5_write(grp, "symtype", cp.symtype);
+    h5_write(grp, "block_names", cp.block_names);
     h5_write(grp, "mesh_max", cp.mesh_max);
     h5_write(grp, "mesh_min", cp.mesh_min);
     h5_write(grp, "mesh_ratio", cp.mesh_ratio);
-    h5_write(grp, "polarized", cp.polarized);
-    h5_write(grp, "pol2x2", cp.pol2x2);
-    h5_write(grp, "rungs", cp.rungs);
-    h5_write(grp, "ops", cp.ops);
-    h5_write(grp, "specs", cp.specs);
-    h5_write(grp, "specd", cp.specd);
-    h5_write(grp, "spect", cp.spect);
-    h5_write(grp, "specq", cp.specq);
-    h5_write(grp, "specot", cp.specot);
-    h5_write(grp, "specchit", cp.specchit);
-    h5_write(grp, "specv3", cp.specv3);
-    h5_write(grp, "params", cp.params);
   }
 
   void h5_read(h5::group h5group, std::string subgroup_name, constr_params_t &cp) {
     auto grp = h5group.open_group(subgroup_name);
-    h5_read(grp, "templatedir", cp.templatedir);
     h5_read(grp, "model", cp.model);
+    h5_read(grp, "modeldir", cp.modeldir);
     h5_read(grp, "symtype", cp.symtype);
+    cp.block_names.clear();
+    h5_read(grp, "block_names", cp.block_names);
     h5_read(grp, "mesh_max", cp.mesh_max);
     h5_read(grp, "mesh_min", cp.mesh_min);
     h5_read(grp, "mesh_ratio", cp.mesh_ratio);
-    h5_read(grp, "polarized", cp.polarized);
-    h5_read(grp, "pol2x2", cp.pol2x2);
-    h5_read(grp, "rungs", cp.rungs);
-    h5_read(grp, "ops", cp.ops);
-    h5_read(grp, "specs", cp.specs);
-    h5_read(grp, "specd", cp.specd);
-    h5_read(grp, "spect", cp.spect);
-    h5_read(grp, "specq", cp.specq);
-    h5_read(grp, "specot", cp.specot);
-    h5_read(grp, "specchit", cp.specchit);
-    h5_read(grp, "specv3", cp.specv3);
-    h5_read(grp, "params", cp.params);
   }
 
   void h5_write(h5::group h5group, std::string subgroup_name, solve_params_t const &sp) {

@@ -47,7 +47,7 @@ def broaden(result, correlator, mesh=None, **params_kw):
     result : ResultT
         A solve result, e.g. ``S.last_result()`` or read from an HDF5 archive; it must hold the bins.
     correlator : str
-        A correlator of the template (G, F_l, F_r, I, chi_NN, ...).
+        A correlator of the model (G, F_l, F_r, I, chi_NN, ...).
     mesh : MeshReFreqLog, optional
         The mesh; the solver mesh of the result if not given.
     params_kw : dict {'param':value}
@@ -76,7 +76,8 @@ class Solver(SolverCore):
 
     Thin Python wrapper over the compiled
     :class:`~nrgljubljana_interface.solver_core.SolverCore`. Construct it with the model,
-    symmetry type and frequency mesh, assign the hybridization function
+    symmetry type and frequency mesh (the block structure follows from the model and the
+    symmetry type: ``S.gf_struct``, ``S.degeneracy()``), assign the hybridization function
     ``S.Delta_w['imp'] << ...``, then call :meth:`solve` and read the results
     (``S.A_w``, ``S.G_w``, ``S.Sigma_w``, ...).
 
@@ -91,9 +92,15 @@ class Solver(SolverCore):
         A construction-parameter object (e.g. a stored ``constr_params``) passed positionally,
         instead of the keyword arguments below.
     model : str, optional
-        Impurity model to solve (selects a template directory), e.g. ``'SIAM'``. Default ``'SIAM'``.
+        Impurity model in the language of nrginit++: a name looked up in ``modeldir`` (e.g. ``'SIAM'``,
+        ``'2orb-UJ'``, ``'Holstein'``), the path of a model directory, or the path of a model file ending in
+        ``.m``. Default ``'SIAM'``.
+    modeldir : str, optional
+        Directory of the named models. Default: ``$NRGIF_MODEL_DIR`` if set, else the installed models.
     symtype : str, optional
-        NRGLjubljana symmetry code, e.g. ``'QS'``, ``'QSZ'``, ``'ISO'``. Default ``'QS'``.
+        NRGLjubljana symmetry code: ``'QS'``, ``'QSZ'`` or ``'ISO'``. Default ``'QS'``.
+    block_names : dict, optional
+        New names of blocks, from their default names (``imp`` for QS and ISO; ``up``, ``dn`` for QSZ).
     mesh_max : float, optional
         Maximum frequency of the logarithmic mesh. Default ``10``.
     mesh_min : float, optional
@@ -129,26 +136,6 @@ class Solver(SolverCore):
         sp, options = _solve_arguments(args, params_kw)
         return SolverCore.solve(self, sp, options)
 
-    def discretize(self, *args, **params_kw):
-        """
-        The Wilson chain of each twist, from Delta_w, for a template that runs in-process.
-
-        Takes the arguments of solve(); the twists are the option z, or i/Nz. Returns a ChainCoefficientsT per twist.
-        solve() is discretize, solve_chain for each chain, and process.
-        """
-        sp, options = _solve_arguments(args, params_kw)
-        return SolverCore.discretize(self, sp, options)
-
-    def solve_chain(self, chain, *args, **params_kw):
-        """
-        Solve one chain (a ChainCoefficientsT of discretize) on the calling rank; its raw results as a TwistResultT.
-
-        Takes the arguments of solve() after the chain. The twist results of several chains, also solved in other
-        processes and stored with HDFArchive, are combined by process.
-        """
-        sp, options = _solve_arguments(args, params_kw)
-        return SolverCore.solve_chain(self, chain, sp, options)
-
     def process(self, results, *args, **params_kw):
         """
         Process twist results (TwistResultT) into a result, as solve() does, and fill the result containers
@@ -169,7 +156,7 @@ class Solver(SolverCore):
         Parameters
         ----------
         correlator : str
-            A correlator of the template (G, F_l, F_r, I, chi_NN, ...).
+            A correlator of the model (G, F_l, F_r, I, chi_NN, ...).
         args : BroadeningParamsT, optional
             A broadening-parameter object.
         params_kw : dict {'param':value}

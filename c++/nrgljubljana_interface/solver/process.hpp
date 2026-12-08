@@ -3,7 +3,6 @@
 #pragma once
 
 #include "./result.hpp"
-#include "../templates/manifest.hpp"
 
 #include <triqs/mesh.hpp>
 
@@ -28,25 +27,26 @@ namespace nrgljubljana_interface {
   };
 
   /**
-   * Fill the averaged and processed parts of a result from its twists, on the mesh of the result.
+   * Fill the averaged and processed parts of a result from its twists and its correlator table, on the mesh of the
+   * result.
    *
    * Averages: expv and tdfdm, the mean over the twists of customfdm and tdfdm (without T).
    *
    * Processed (if the options broaden): each selected correlator, as broaden(r, name) with the parameters
-   * of the solve. With G, F_l, F_r and I also "SigmaHartree", the twist average of the [hartree] expectation values
+   * of the solve. With G, F_l, F_r and I also "SigmaHartree", the twist average of the expectation values of the Hartree terms
    * (0 where none, constant in frequency), and "Sigma" = SigmaHartree + I - F_l G^-1 F_r.
    */
-  void process(result_t &r, templates::manifest_t const &m);
+  void process(result_t &r);
 
   /**
    * Broaden the stored bins of a correlator of a result into a Green's function, without running NRG
    * Ljubljana.
    *
-   * The Green's function has the structure from the manifest. Each listed element is the broadened spectral density
+   * The Green's function has the structure from the correlator table of the result. Each listed element is the broadened spectral density
    * A of its NRG correlator, averaged over the twists of the result, as Im = -pi A for fermionic types (d, q) and
    * Im = A for bosonic types (s, t, o), with the real part by Kramers-Kronig; unlisted elements are zero.
    *
-   * The mesh defaults to the mesh of the result. Throws std::invalid_argument for a name not in the manifest (Sigma
+   * The mesh defaults to the mesh of the result. Throws std::invalid_argument for a name not in the table (Sigma
    * and SigmaHartree are not correlators) and std::runtime_error if the result holds no bins of the correlator.
    */
   g_w_t broaden(result_t const &r, std::string const &correlator, broadening_params_t const &b = {},

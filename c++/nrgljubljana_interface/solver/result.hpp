@@ -2,8 +2,8 @@
 
 #pragma once
 
+#include "./correlators.hpp"
 #include "./options.hpp"
-#include "../nrg/chain.hpp"
 #include "../nrg/output.hpp"
 #include "../nrg/spectrum.hpp"
 #include "../params.hpp"
@@ -48,8 +48,6 @@ namespace nrgljubljana_interface {
 
     /// Lowest levels of each NRG step (empty unless options.energies > 0)
     energy_flow_t energy_flow;
-    /// The Wilson chain coefficients of the twist (in-process route; empty on the script route)
-    nrg::chain_coefficients_t chain = {};
 
     static std::string hdf5_format() { return "NRGLJUBLJANA_INTERFACE_TwistResult"; }
   };
@@ -72,17 +70,14 @@ namespace nrgljubljana_interface {
     /// NRG parameters, as given (the values used for each twist are in its parameter file)
     nrg_params_t nrg_params;
 
-    /// Model (template)
+    /// Model, as given at construction
     std::string model;
 
-    /// Symmetry type (template)
+    /// Symmetry type
     std::string symtype;
 
-    /// The manifest text of the template
-    std::string manifest;
-
-    /// Spectrum list of each NRG correlator: s, t, o, d or q
-    std::map<std::string, std::string> correlator_type;
+    /// The correlators the model provides: of the processed Green's functions, and of broaden
+    correlator_table_t correlator_table;
 
     /// NRG Ljubljana source revision
     std::string nrg_revision;
@@ -100,7 +95,6 @@ namespace nrgljubljana_interface {
     std::vector<twist_result_t> twists;
 
     /// The points (block, frequency) at which an eigenvalue of Γ was raised to the floor, and the largest amount
-    /// (in-process route; 0 on the script route)
     long Gamma_projected_points = 0;
     double Gamma_largest_violation = 0;
 

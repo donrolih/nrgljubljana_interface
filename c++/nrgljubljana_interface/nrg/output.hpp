@@ -61,7 +61,7 @@ namespace nrgljubljana_interface::nrg {
   /**
    * The file NRG Ljubljana writes the FDM spectral bins of an NRG correlator to, given its spectrum list (s, t, o, d,
    * q): "<prefix>_FDM_dens_<op1>-<op2>[-u|-d].bin" with the prefix corr, spin, orbspin, spec or specq. The operators
-   * and the spin suffix ("", "u" or "d") are those the manifest splits the correlator into (operator names may
+   * and the spin suffix ("", "u" or "d") are those of the correlator table's entry (operator names may
    * contain '-'). Throws std::invalid_argument for another type or suffix, or an empty operator name.
    */
   std::string spectrum_file(std::string const &op1, std::string const &op2, std::string const &suffix, char type);

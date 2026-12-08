@@ -20,7 +20,7 @@ namespace nrgljubljana_interface::nrg {
       }
     }
 
-    // The spectrum list of a type letter of the manifest
+    // The spectrum list of a type letter
     std::string spectrum_list(char type) {
       switch (type) {
         case 'd': return "specd";

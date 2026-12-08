@@ -44,8 +44,8 @@ TEST(ParameterFile, WhitespaceCommentsAndBlankLines) {
 }
 
 TEST(ParameterFile, SplitAtFirstEquals) {
-  auto s = read_parameter_sections("[c]\nG imp[0,0]=d:A_d-A_d\nexpr=a=b\n");
-  EXPECT_EQ(s.at("c").at("G imp[0,0]"), "d:A_d-A_d"); // keys may contain spaces and brackets
+  auto s = read_parameter_sections("[c]\na key[0,1]=x:y-z\nexpr=a=b\n");
+  EXPECT_EQ(s.at("c").at("a key[0,1]"), "x:y-z"); // keys may contain spaces and brackets
   EXPECT_EQ(s.at("c").at("expr"), "a=b");
 }
 
@@ -69,49 +69,31 @@ TEST(ParameterFile, NoFinalNewline) {
   EXPECT_EQ(s.at("a").at("x"), "1");
 }
 
-TEST(ParameterFile, Manifest) {
-  // A SIAM/QS template manifest
-  auto s = read_parameter_sections(R"([template]
-format=1
-model=SIAM
+TEST(ParameterFile, NrgParameterFile) {
+  // A parameter file as the solver renders it: model parameters in [extra], NRG Ljubljana's in [param]
+  auto s = read_parameter_sections(R"([extra]
+U1=0.5
+eps1=-0.25
+
+[param]
+# the model and its symmetry type
+model=model.m
 symtype=QS
-channels=1
-ops=n_d n_d^2 hop0 A_d self_d sigma_d SigmaHartree
-# model parameters required in [extra]
-params=U1 eps1
-
-[structure]
-gf=imp:1
-delta=imp:1
-chi=imp:1
-degeneracy=imp:2
-
-[bath]
-layout=uncoupled
-coefficient_channels=imp[0,0]
-
-[correlators]
-# <correlator> <block element> = <type>:<NRG correlator>
-G imp[0,0]=d:A_d-A_d
-F_l imp[0,0]=d:self_d-A_d
-F_r imp[0,0]=d:A_d-self_d
-I imp[0,0]=d:self_d-self_d
-chi_NN imp[0,0]=s:n_d-n_d
-chi_SS imp[0,0]=t:sigma_d-sigma_d
-
-[hartree]
-imp[0,0]=SigmaHartree
-
-[levels]
-imp[0,0]=eps1
+Lambda=2
+T=0.001
+ops=n_d A_d self_d SigmaHartree
+specd=A_d-A_d self_d-A_d
+specs=
 )",
-                                   "templates/SIAM/QS/manifest");
-  EXPECT_EQ(s.size(), 6u);
-  EXPECT_EQ(s.at("template").at("symtype"), "QS");
-  EXPECT_EQ(split_list(s.at("template").at("ops")).size(), 7u);
-  EXPECT_EQ(s.at("correlators").size(), 6u);
-  EXPECT_EQ(s.at("correlators").at("F_l imp[0,0]"), "d:self_d-A_d");
-  EXPECT_EQ(s.at("hartree").at("imp[0,0]"), "SigmaHartree");
+                                   "calc/1/param");
+  EXPECT_EQ(s.size(), 2u);
+  EXPECT_EQ(s.at("extra").size(), 2u);
+  EXPECT_EQ(s.at("extra").at("eps1"), "-0.25");
+  EXPECT_EQ(s.at("param").at("model"), "model.m");
+  EXPECT_EQ(s.at("param").at("symtype"), "QS");
+  EXPECT_EQ(split_list(s.at("param").at("ops")).size(), 4u);
+  EXPECT_EQ(split_list(s.at("param").at("specd")), (std::vector<std::string>{"A_d-A_d", "self_d-A_d"}));
+  EXPECT_TRUE(split_list(s.at("param").at("specs")).empty());
 }
 
 // ---- Lists ----
@@ -170,8 +152,8 @@ TEST(ParameterFile, DuplicateKey) {
 }
 
 TEST(ParameterFile, SourceInMessage) {
-  auto e = error_of("[a]\nbad\n", "templates/SIAM/QS/manifest");
-  EXPECT_EQ(e.rfind("templates/SIAM/QS/manifest: line 2:", 0), 0u) << e;
+  auto e = error_of("[a]\nbad\n", "calc/1/param");
+  EXPECT_EQ(e.rfind("calc/1/param: line 2:", 0), 0u) << e;
   // Without a source the message starts with the line
   EXPECT_EQ(error_of("[a]\nbad\n").rfind("line 2:", 0), 0u);
 }

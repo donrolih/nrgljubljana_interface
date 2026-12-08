@@ -1,2 +1,0 @@
-install(DIRECTORY SIAM CLEAN Holstein 2orb-UJ 2orb-UJt
-  DESTINATION templates USE_SOURCE_PERMISSIONS)

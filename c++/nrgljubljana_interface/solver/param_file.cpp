@@ -19,7 +19,7 @@ namespace nrgljubljana_interface {
 
   } // namespace
 
-  std::string render_param_file(constr_params_t const &cp, solve_params_t const &sp, nrg_params_t const &np) {
+  std::string render_param_file(constr_params_t const &cp, solve_params_t const &sp, nrg_params_t const &np, param_lists_t const &lists) {
     std::ostringstream F;
     F << std::boolalpha; // important: we want to output true/false strings
     F << std::setprecision(std::numeric_limits<double>::max_digits10); // number of decimal digits necessary to differentiate all values of this type
@@ -37,17 +37,15 @@ namespace nrgljubljana_interface {
     F << "keepenergy=" << sp.keepenergy << std::endl;
     F << "keepmin=" << sp.keepmin << std::endl;
     F << "T=" << sp.T << std::endl;
-    F << "ops=" << cp.ops << std::endl;
-    F << "specs=" << cp.specs << std::endl;
-    F << "specd=" << cp.specd << std::endl;
-    F << "spect=" << cp.spect << std::endl;
-    F << "specq=" << cp.specq << std::endl;
-    F << "specot=" << cp.specot << std::endl;
+    F << "ops=" << lists.ops << std::endl;
+    F << "specs=" << lists.specs << std::endl;
+    F << "specd=" << lists.specd << std::endl;
+    F << "spect=" << lists.spect << std::endl;
+    F << "specq=" << lists.specq << std::endl;
+    F << "specot=" << lists.specot << std::endl;
     F << "specgt=" << np.specgt << std::endl;
     F << "speci1t=" << np.speci1t << std::endl;
     F << "speci2t=" << np.speci2t << std::endl;
-    F << "specchit=" << cp.specchit << std::endl;
-    F << "specv3=" << cp.specv3 << std::endl;
     F << "v3mm=" << np.v3mm << std::endl;
     F << "dmnrg=" << np.dmnrg << std::endl;
     F << "cfs=" << np.cfs << std::endl;
@@ -61,9 +59,6 @@ namespace nrgljubljana_interface {
     F << "discretization=" << np.discretization << std::endl;
     F << "z=" << np.z << std::endl;
     F << "Nz=" << sp.Nz << std::endl; // !
-    F << "polarized=" << cp.polarized << std::endl;
-    F << "pol2x2=" << cp.pol2x2 << std::endl;
-    F << "rungs=" << cp.rungs << std::endl;
     F << "tri=" << np.tri << std::endl;
     F << "preccpp=" << np.preccpp << std::endl;
     F << "diag=" << np.diag << std::endl;
@@ -145,20 +140,15 @@ namespace nrgljubljana_interface {
     return F.str();
   }
 
-  void apply_options(options_t const &r, templates::manifest_t const &m, std::map<std::string, char> const &correlator_type,
-                     constr_params_t &cp, nrg_params_t &np) {
-    std::map<char, std::vector<std::string>> lists;
-    auto const names = selected_correlators(r, m);
+  param_lists_t apply_options(options_t const &r, correlator_table_t const &t, nrg_params_t &np) {
+    std::map<std::string, std::vector<std::string>> lists;
+    auto const names = selected_correlators(r, t);
     for (auto const &name : names)
-      for (auto const &entry : m.correlators.at(name)) {
-        auto &list = lists[correlator_type.at(entry.nrg_name)];
+      for (auto const &entry : t.correlators.at(name)) {
+        auto &list = lists[entry.type];
         if (std::find(list.begin(), list.end(), entry.nrg_name) == list.end()) list.push_back(entry.nrg_name);
       }
-    cp.specs  = join(lists['s']);
-    cp.specd  = join(lists['d']);
-    cp.spect  = join(lists['t']);
-    cp.specq  = join(lists['q']);
-    cp.specot = join(lists['o']);
+    param_lists_t result{join(t.ops), join(lists["s"]), join(lists["d"]), join(lists["t"]), join(lists["q"]), join(lists["o"])};
 
     np.savebins = not names.empty();
     if (r.fdm) {
@@ -171,6 +161,7 @@ namespace nrgljubljana_interface {
       np.cfs     = false;
     }
     if (r.energies > 0) np.dumpannotated = static_cast<size_t>(r.energies);
+    return result;
   }
 
   std::vector<double> twist_values(options_t const &r, int Nz) {

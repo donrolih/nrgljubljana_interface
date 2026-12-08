@@ -1333,7 +1333,7 @@ PyMethodDef c2py::tp_methods<_c2py_cls_15>[] = {
 
 constexpr auto _c2py_doc_member_44 = R"DOC(The self-energy, held fixed)DOC";
 constexpr auto _c2py_doc_member_45 = R"DOC(μ of the solve)DOC";
-constexpr auto _c2py_doc_member_46 = R"DOC(The temperature, and the degeneracy of each block (the manifest's))DOC";
+constexpr auto _c2py_doc_member_46 = R"DOC(The temperature, and the degeneracy of each block (the model's))DOC";
 constexpr auto _c2py_doc_member_47 = R"DOC()DOC";
 static PyObject *prop_get_dict_10(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_15> *)self)->_c);
@@ -2308,7 +2308,7 @@ static const auto _c2py_doc_49 = _c2py_fun_49.doc(R"DOC(
 Continue the run whose checkpoint.h5 is in run_dir: the next step is the iteration after it, with its Δ_mix and
 μ_next, and the states of the mixer and the convergence test restored. The stored parameters must equal the
 current ones (solve parameters, options, floors, μ-control and convergence parameters, the descriptions of the
-mixer and the lattice, the manifest, the mesh); otherwise std::invalid_argument names each difference, unless
+mixer and the lattice, the model, the mesh); otherwise std::invalid_argument names each difference, unless
 allow_changes, which continues with the current parameters.
 )DOC");
 static const auto _c2py_doc_50 = _c2py_fun_50.doc(R"DOC(
@@ -2488,7 +2488,7 @@ wrong number or size of h_imp, and a singular ω − h_imp − Δ − Σ (naming
 )DOC");
 static const auto _c2py_doc_60 = _c2py_fun_60.doc(R"DOC(
 The occupancy of G at temperature T (T = 0: the step at ω = 0). degeneracy gives the number of equivalent copies
-each block stands for (the manifest's [structure] degeneracy), for every block of G and no other.
+each block stands for (the degeneracy of the model's blocks), for every block of G and no other.
 
 Throws std::invalid_argument for a non-finite G, a negative or non-finite T, and a degeneracy that does not cover
 exactly the blocks of G with positive counts.

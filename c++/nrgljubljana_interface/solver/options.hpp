@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "../templates/manifest.hpp"
+#include "./correlators.hpp"
 
 #include <h5/h5.hpp>
 
@@ -18,8 +18,8 @@ namespace nrgljubljana_interface {
     /// Run the FDM sweep after the forward sweep (FDM expectation values, thermodynamics and spectra)
     bool fdm = true;
 
-    /// Correlators to compute (G, F_l, F_r, I, chi_SS, ...: names from the manifest).
-    /// Unset: all the template provides if fdm, none otherwise. Empty: none.
+    /// Correlators to compute (G, F_l, F_r, I, chi_SS, ...: names from the correlator table).
+    /// Unset: all the model provides if fdm, none otherwise. Empty: none.
     std::optional<std::vector<std::string>> correlators = {};
 
     /// Broaden the selected spectra in the solve; without it the result holds only the bins
@@ -41,15 +41,15 @@ namespace nrgljubljana_interface {
   };
 
   /**
-   * Check options against a template's manifest.
+   * Check options against the correlator table of a model.
    *
    * Throws std::invalid_argument for correlators selected without fdm, broaden=false without keep_bins, an unknown
    * correlator or one given twice, energies < 0, and a z value outside (0, 1] or given twice.
    */
-  void validate_options(options_t const &r, templates::manifest_t const &m);
+  void validate_options(options_t const &r, correlator_table_t const &t);
 
-  /// The correlators the options select: as listed, or by default all of the manifest's if fdm, else none
-  std::vector<std::string> selected_correlators(options_t const &r, templates::manifest_t const &m);
+  /// The correlators the options select: as listed, or by default all of the table's if fdm, else none
+  std::vector<std::string> selected_correlators(options_t const &r, correlator_table_t const &t);
 
   /// Write options_t to HDF5
   void h5_write(h5::group g, std::string const &name, options_t const &r);

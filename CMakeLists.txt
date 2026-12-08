@@ -136,9 +136,6 @@ target_compile_options(${PROJECT_NAME}_warnings
 include(GNUInstallDirs)
 
 # ################
-# Template library
-add_subdirectory(templates)
-
 # Model library
 add_subdirectory(models)
 
@@ -197,8 +194,8 @@ CPMAddPackage(
     "NRGLJUBLJANA_INSTALL_NRGINIT OFF"
 )
 
-# The interface uses NRG Ljubljana's workflow API 6 or later (discretize, instantiate, solve, preparation checks;
-# describe_model for the structure of a model)
+# The interface uses NRG Ljubljana's workflow API 6 or later (solve, preparation checks; describe_model for the
+# structure of a model)
 if(NOT TARGET nrgljubljana::workflow OR NOT TARGET nrgljubljana::numerics)
   message(FATAL_ERROR "NRG Ljubljana does not provide the nrgljubljana::workflow and nrgljubljana::numerics targets")
 endif()

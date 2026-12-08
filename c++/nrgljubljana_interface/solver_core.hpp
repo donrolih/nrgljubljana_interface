@@ -23,17 +23,17 @@
 #include "./container_set.hpp"
 #include "./params.hpp"
 #include "./types.hpp"
-#include "./templates/manifest.hpp"
+#include "./models/model.hpp"
+#include "./nrg/describe.hpp"
+#include "./solver/correlators.hpp"
 #include "./solver/options.hpp"
 #include "./solver/result.hpp"
-#include "./nrg/chain.hpp"
-#include "./nrg/parameter_file.hpp"
 #include "./solver/process.hpp"
 
-#include <iostream>
-#include <fstream>
 #include <map>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include <triqs/gfs/hilbert_transform.hpp>
 #include <triqs/utility/macros.hpp>
@@ -43,9 +43,9 @@ namespace nrgljubljana_interface {
   /**
    * @brief TRIQS interface to the NRGLjubljana numerical renormalization group impurity solver.
    *
-   * @details Given a hybridization function, drives the external NRGLjubljana solver to compute
-   * spectral functions, Green's functions, the self-energy, susceptibilities and
-   * thermodynamic/expectation values for quantum impurity models.
+   * @details Built from a model in the language of nrginit++ and a symmetry type, which give the block structure of
+   * the Green's functions. Given a hybridization function, it computes spectral functions, Green's functions, the
+   * self-energy, susceptibilities and thermodynamic/expectation values.
    */
   class solver_core : public container_set {
 
@@ -59,9 +59,15 @@ namespace nrgljubljana_interface {
     // Fill the result containers (G_w, Sigma_w, expv, ...) from a processed result
     void fill_containers(result_t const &r);
 
-    // The template's manifest, and the spectrum list (s, t, o, d, q) of each of its NRG correlators
-    templates::manifest_t manifest;
-    std::map<std::string, char> correlator_type;
+    // The files of the model as read at construction, and NRG Ljubljana's description of it
+    models::model_files_t model_files_;
+    nrg::model_description_t description_;
+
+    // The blocks of G, Σ and Δ
+    models::block_structure_t blocks_;
+
+    // The correlators a solve can give
+    correlator_table_t correlator_table_;
 
     // The options of the current solve
     options_t options;
@@ -73,9 +79,21 @@ namespace nrgljubljana_interface {
     container_set &result_set() { return static_cast<container_set &>(*this); }
     [[nodiscard]] container_set const &result_set() const { return static_cast<container_set const &>(*this); }
 
+    // A solver from the files of its model and their description, without reading files or calling NRG Ljubljana
+    solver_core(constr_params_t cp, mpi::communicator c, models::model_files_t files, nrg::model_description_t description);
+
+    // The block structures, the mesh and the containers, from the description
+    void setup();
+
+    // The description of the model files, in a temporary directory
+    nrg::model_description_t describe(models::model_files_t const &files);
+
     public:
     /**
      * @brief Construct an NRGLjubljana_interface solver.
+     *
+     * @details The model is found as constr_params_t::model says, and NRG Ljubljana describes it (on rank 0, which
+     * broadcasts the result): its impurity orbitals and the symmetry type give the block structure.
      *
      * @param cp Construction parameters.
      * @param mpi Solve on MPI_COMM_WORLD, splitting the twists over its ranks. If false, the solver makes no MPI
@@ -104,9 +122,6 @@ namespace nrgljubljana_interface {
     /**
      * @brief Solve the impurity problem.
      *
-     * @details Runs the full NRGLjubljana pipeline for the assigned hybridization function and
-     * populates the result containers.
-     *
      * @param solve_params Parameters specific to the NRGLjubljana run.
      */
     void solve(solve_params_t const &solve_params);
@@ -114,30 +129,12 @@ namespace nrgljubljana_interface {
     /**
      * @brief Solve the impurity problem with the given options.
      *
-     * @details What NRG Ljubljana computes and what the result holds follow the options; solve(solve_params) is
-     * this with the default options. A result container is set only for a correlator the solve broadened, except
-     * that one the template does not provide is zero (if its structure is not empty).
+     * @details Not available for models yet: the options and parameters are checked, then the call throws.
      *
      * @param solve_params Parameters specific to the NRGLjubljana run.
      * @param options What to compute and return.
      */
     void solve(solve_params_t const &solve_params, options_t const &options);
-
-    /**
-     * @brief The Wilson chain of each twist, from Delta_w (in-process templates only).
-     *
-     * @details Γ from Delta_w with the floor, grouped by the coefficient channels, discretized for each z of the
-     * options (i/Nz if none are given). solve() is discretize, solve_chain for each chain and process. No MPI calls.
-     */
-    std::vector<nrg::chain_coefficients_t> discretize(solve_params_t const &solve_params, options_t const &options = {});
-
-    /**
-     * @brief Solve one chain on the calling rank, in a temporary directory (in-process templates only).
-     *
-     * @details The parameters and options are those of solve(); the twist is the chain's z. The raw results of the
-     * twist, with the chain. No MPI calls.
-     */
-    twist_result_t solve_chain(nrg::chain_coefficients_t const &chain, solve_params_t const &solve_params, options_t const &options = {});
 
     /**
      * @brief Process twist results into a result, as solve() does, and fill the result containers.
@@ -155,19 +152,11 @@ namespace nrgljubljana_interface {
      * and the spectral density of that container is recomputed (A_w from G_w, B_l_w from F_l_w, ...). All other
      * containers are unchanged; in particular Sigma_w still comes from the broadening of the solve.
      *
-     * @param correlator A correlator of the template.
+     * @param correlator A correlator of the model.
      * @param b Broadening parameters; unset ones are those of the solve.
      * @return The Green's function of the correlator.
      */
     g_w_t broaden(std::string const &correlator, broadening_params_t const &b = {});
-
-    /**
-     * @brief Read and check the template's manifest, and set the block structures, the spectrum lists, the
-     * model parameters and the polarization from it.
-     *
-     * @details Fails if the template has no manifest or the manifest does not match the template.
-     */
-    C2PY_IGNORE void read_manifest();
 
     /// The result of the last solve; std::nullopt before the first solve
     C2PY_IGNORE std::optional<result_t> const &last_result() const { return result; }
@@ -175,37 +164,32 @@ namespace nrgljubljana_interface {
     /// The result of the last solve (a copy); None before the first solve
     C2PY_RENAME(last_result) std::optional<result_t> last_result_copy() const { return result; }
 
-    /// The manifest of the template
-    C2PY_IGNORE templates::manifest_t const &template_manifest() const { return manifest; }
-
     /// The ranks that solve together
     C2PY_IGNORE mpi::communicator communicator() const { return comm; }
 
+    /// The files of the model as read at construction
+    C2PY_IGNORE models::model_files_t const &model_files() const { return model_files_; }
+
+    /// NRG Ljubljana's description of the model
+    C2PY_IGNORE nrg::model_description_t const &model_description() const { return description_; }
+
+    /// The blocks of G, Σ and Δ, with the components and the degeneracy of each
+    C2PY_IGNORE models::block_structure_t const &blocks() const { return blocks_; }
+
+    /// The correlators a solve can give
+    C2PY_IGNORE correlator_table_t const &correlator_table() const { return correlator_table_; }
+
+    /// The degeneracy of each block of G: the number of equivalent copies it stands for (2 for both spins in one block)
+    [[nodiscard]] std::map<std::string, long> degeneracy() const { return models::degeneracy(blocks_); }
+
     /**
-     * @brief Create a temporary working directory for a series of NRG runs.
+     * @brief Create a temporary working directory.
      *
-     * @param tempdir_ Base directory in which to create the temporary directory.
+     * @param tempdir_ Base directory in which to create the temporary directory; empty for $NRG_TEMPDIR if set,
+     * else the current directory.
      * @return Path to the created temporary directory.
      */
     std::string create_tempdir(const std::string &tempdir_);
-
-    /// Write \f$ \Gamma = -\mathrm{Im}\,\Delta(\omega) \f$ to a file.
-    void write_gamma();
-
-    /**
-     * @brief Prepare the input files for an individual NRG calculation. Called from solve().
-     *
-     * @param z Discretization twist parameter.
-     * @param taskdir Directory in which to prepare the calculation.
-     */
-    void instantiate(double z, const std::string &taskdir);
-
-    /**
-     * @brief Perform an individual NRG calculation. Called from ``solve()``.
-     *
-     * @param taskdir Directory containing the prepared calculation.
-     */
-    void solve_one(const std::string &taskdir);
 
     /**
      * @brief Adjust the advanced (low-level) NRG parameters.
@@ -217,31 +201,7 @@ namespace nrgljubljana_interface {
     /// Establish good defaults for the low-level NRG parameters.
     void set_params();
 
-    /**
-     * @brief Check that all required model parameters have been defined.
-     *
-     * @param sp Solve parameters to validate.
-     */
-    void check_model_params(const solve_params_t &sp);
-
-    /**
-     * @brief Produce the param file for a given value of the twist parameter \f$ z \f$.
-     *
-     * @param z Discretization twist parameter.
-     */
-    void generate_param_file(double z);
-
    private:
-    // The text of the parameter file for z (the script route writes it as param)
-    std::string param_text(double z);
-
-    // nrg_params as given before and after a call: the values resolved for each twist are in its param file
-    struct restore_nrg_params_t {
-      nrg_params_t &target;
-      nrg_params_t saved;
-      ~restore_nrg_params_t() { target = saved; }
-    };
-
     // The options and the solve parameters of a call, checked; bandrescale resolved
     void prepare(solve_params_t const &sp, options_t const &opts);
 
@@ -250,28 +210,6 @@ namespace nrgljubljana_interface {
 
     // Process the raw results, fill the containers and keep the result
     void finish(result_t &r);
-
-    // The in-process route (pipeline=library)
-    struct library_gamma_t {
-      nrg::channel_gamma_t gamma;
-      long projected_points    = 0;
-      double largest_violation = 0;
-    };
-    // Γ of Delta_w with the floor, grouped by the manifest's coefficient channels (steps 2–3)
-    [[nodiscard]] library_gamma_t library_gamma() const;
-    // The parameter sections of a twist (step 4), and its chain length
-    nrg::parameter_sections_t library_sections(double z, unsigned &nmax);
-    // The sections and chain lengths of all twists, and their chains (step 5)
-    std::vector<nrg::chain_coefficients_t> library_chains(library_gamma_t const &gamma, std::vector<double> const &z,
-                                                          std::vector<nrg::parameter_sections_t> &sections, std::vector<unsigned> &nmax,
-                                                          std::string const &log);
-    // Initialize and solve one chain in dir (steps 6–8)
-    void run_chain(nrg::chain_coefficients_t const &chain, nrg::parameter_sections_t sections, unsigned nmax, std::string const &dir);
-    // Throws unless the template runs in-process
-    void require_library(std::string const &call) const;
-    // solve() on the in-process route: the chains on rank 0, the twists distributed over the ranks, in work/<k+1>;
-    // the raw results of every twist read into r
-    void solve_library(std::vector<double> const &z, std::string const &work, std::map<std::string, std::string> const &spectra, result_t &r);
 
    public:
     /// Parameters used for the solver construction.
@@ -304,23 +242,6 @@ namespace nrgljubljana_interface {
     /// The hybridization function on the real-frequency axis.
     g_w_t Delta_w;
 
-    /**
-     * @brief Read expectation values from the NRG output files.
-     *
-     * @param Nz Number of discretization twists.
-     */
-    void readexpv(int Nz);
-
-    /**
-     * @brief Read thermodynamic variables (FDM algorithm) from the NRG output files.
-     *
-     * @param Nz Number of discretization twists.
-     */
-    void readtdfdm(int Nz);
-
-    /// Read a scalar real-valued function name.dat
-    // void readc(const std::string &name, std::optional<s_w_t> &s_w); // TO DO
-
     /// Suppress verbose output from the NRG solver.
     void be_quiet() { verbose = false; }
 
@@ -334,10 +255,10 @@ namespace nrgljubljana_interface {
     /// HDF5 format tag for the solver object.
     static std::string hdf5_format() { return "NRGLJUBLJANA_INTERFACE_SolverCore"; }
 
-    /// Write a solver object to an HDF5 file.
+    /// Write a solver object to an HDF5 file, with the texts of the model files and their description.
     friend void h5_write(h5::group h5group, std::string subgroup_name, solver_core const &s);
 
-    /// Construct a solver object from an HDF5 file.
+    /// Construct a solver object from an HDF5 file, from the stored model texts (the model files are not read).
     C2PY_IGNORE
     static solver_core h5_read_construct(h5::group h5group, std::string subgroup_name);
   };

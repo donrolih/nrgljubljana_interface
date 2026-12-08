@@ -15,7 +15,6 @@ target_include_directories(${PROJECT_NAME}_c SYSTEM INTERFACE $<INSTALL_INTERFAC
 target_link_directories(${PROJECT_NAME}_c PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>)
 target_link_directories(${PROJECT_NAME}_c INTERFACE $<INSTALL_INTERFACE:${CMAKE_INSTALL_FULL_LIBDIR}>)
 target_compile_definitions(${PROJECT_NAME}_c PUBLIC
-				NRGIF_TEMPLATE_DIR="${CMAKE_INSTALL_PREFIX}/templates"
 				NRGIF_MODEL_DIR="${CMAKE_INSTALL_PREFIX}/models"
 				NRGLJUBLJANA_INTERFACE_GIT_HASH=${PROJECT_GIT_HASH}
 				NRGLJUBLJANA_REVISION="${NRGLJUBLJANA_REPOSITORY}@${NRGLJUBLJANA_GIT_TAG}"
@@ -34,9 +33,6 @@ target_link_libraries(${PROJECT_NAME}_c PRIVATE nrgljubljana_c nrgljubljana::wor
 # Link against other libraries
 target_link_libraries(${PROJECT_NAME}_c PUBLIC gsl blas_lapack)
 # Note: we link against blas_lapack to prevent problem reported in https://software.intel.com/en-us/forums/intel-math-kernel-library/topic/759670
-
-# Add tool dependencies
-add_dependencies(${PROJECT_NAME}_c adapt nrgchain matrix diag unitary)
 
 # Install library and headers
 install(TARGETS ${PROJECT_NAME}_c EXPORT ${PROJECT_NAME}-targets DESTINATION ${CMAKE_INSTALL_LIBDIR})

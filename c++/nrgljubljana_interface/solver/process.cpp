@@ -22,13 +22,13 @@ namespace nrgljubljana_interface {
       return sum;
     }
 
-    g_w_t zero_gf(triqs::mesh::refreq_log const &mesh, templates::block_structure_t const &s) {
+    g_w_t zero_gf(triqs::mesh::refreq_log const &mesh, block_sizes_t const &s) {
       g_w_t g{mesh, s};
       for (auto &b : g.data()) b.data() = 0;
       return g;
     }
 
-    long block_index(templates::block_structure_t const &s, std::string const &block) {
+    long block_index(block_sizes_t const &s, std::string const &block) {
       for (long b = 0; b < long(s.size()); ++b)
         if (s[b].first == block) return b;
       throw std::logic_error("block " + block + " not in the structure");
@@ -37,9 +37,10 @@ namespace nrgljubljana_interface {
     bool is_reserved(std::string const &name) { return name == "Sigma" or name == "SigmaHartree"; }
 
     // One correlator from the bins of all twists
-    g_w_t broaden_correlator(result_t const &r, templates::manifest_t const &m, std::string const &name, nrg::broadening_t const &b,
+    g_w_t broaden_correlator(result_t const &r, std::string const &name, nrg::broadening_t const &b,
                              triqs::mesh::refreq_log const &mesh) {
       auto const points = nrg::mesh_points(mesh);
+      auto const &m     = r.correlator_table;
       auto const s      = m.correlator_structure(name);
       auto g            = zero_gf(mesh, s);
       for (auto const &entry : m.correlators.at(name)) {
@@ -51,8 +52,7 @@ namespace nrgljubljana_interface {
         }
         auto const density = nrg::broaden(twists, points, b);
 
-        auto const type      = r.correlator_type.at(entry.nrg_name);
-        bool const fermionic = type == "d" or type == "q";
+        bool const fermionic = entry.type == "d" or entry.type == "q";
         std::vector<double> im(density.size());
         for (std::size_t k = 0; k < density.size(); ++k) im[k] = fermionic ? -std::numbers::pi * density[k] : density[k];
         auto const re = nrg::kramers_kronig(points, im);
@@ -64,15 +64,15 @@ namespace nrgljubljana_interface {
       return g;
     }
 
-    // Twist average of the expectation value of the [hartree] operator of each element, constant in frequency
-    g_w_t Hartree_term(result_t const &r, templates::manifest_t const &m, triqs::mesh::refreq_log const &mesh) {
-      auto Hartree = zero_gf(mesh, m.gf);
+    // Twist average of the expectation value of the Hartree operator of each element, constant in frequency
+    g_w_t Hartree_term(result_t const &r, triqs::mesh::refreq_log const &mesh) {
+      auto const &m = r.correlator_table;
+      auto Hartree  = zero_gf(mesh, m.gf);
       for (auto const &[e, op] : m.hartree) {
-        if (not op) continue;
         double value = 0;
         for (auto const &t : r.twists) {
-          auto const it = t.customfdm.find(*op);
-          if (it == t.customfdm.end()) throw std::runtime_error("expectation value " + *op + " of [hartree] not in customfdm");
+          auto const it = t.customfdm.find(op);
+          if (it == t.customfdm.end()) throw std::runtime_error("expectation value " + op + " of a Hartree term not in customfdm");
           value += it->second;
         }
         value /= double(r.twists.size());
@@ -84,21 +84,21 @@ namespace nrgljubljana_interface {
 
   } // namespace
 
-  void process(result_t &r, templates::manifest_t const &m) {
+  void process(result_t &r) {
     r.expv  = twist_average(r.twists, &twist_result_t::customfdm);
     r.tdfdm = twist_average(r.twists, &twist_result_t::tdfdm);
     r.processed.clear();
     if (not r.options.broaden or r.twists.empty()) return;
 
     nrg::broadening_t const b{r.solve_params.alpha, r.solve_params.T, r.solve_params.gamma};
-    for (auto const &name : selected_correlators(r.options, m)) {
+    for (auto const &name : selected_correlators(r.options, r.correlator_table)) {
       if (is_reserved(name)) throw std::invalid_argument("correlator name " + name + " is reserved");
-      r.processed[name] = broaden_correlator(r, m, name, b, r.mesh);
+      r.processed[name] = broaden_correlator(r, name, b, r.mesh);
     }
 
-    for (auto const *name : templates::gf_correlators)
+    for (auto const *name : gf_correlators)
       if (not r.processed.contains(name)) return;
-    auto Hartree    = Hartree_term(r, m, r.mesh);
+    auto Hartree    = Hartree_term(r, r.mesh);
     auto const &G   = r.processed.at("G");
     auto const &F_l = r.processed.at("F_l");
     auto const &F_r = r.processed.at("F_r");
@@ -117,14 +117,14 @@ namespace nrgljubljana_interface {
 
   g_w_t broaden(result_t const &r, std::string const &correlator, broadening_params_t const &b,
                 std::optional<triqs::mesh::refreq_log> const &mesh) {
-    auto const m = templates::parse_manifest(r.manifest, "the manifest of the result");
     if (is_reserved(correlator)) throw std::invalid_argument(correlator + " is not a correlator; it follows from G, F_l, F_r and I");
-    if (not m.correlators.contains(correlator)) throw std::invalid_argument("unknown correlator \"" + correlator + "\" (not in the manifest of the result)");
+    if (not r.correlator_table.correlators.contains(correlator))
+      throw std::invalid_argument("unknown correlator \"" + correlator + "\" (not in the correlator table of the result)");
     if (r.twists.empty()) throw std::runtime_error("the result holds no twists");
 
     nrg::broadening_t nb{b.alpha.value_or(r.solve_params.alpha), r.solve_params.T, b.gamma.value_or(r.solve_params.gamma)};
     nb.omega0_ratio = b.omega0_ratio;
-    return broaden_correlator(r, m, correlator, nb, mesh ? *mesh : r.mesh);
+    return broaden_correlator(r, correlator, nb, mesh ? *mesh : r.mesh);
   }
 
 } // namespace nrgljubljana_interface

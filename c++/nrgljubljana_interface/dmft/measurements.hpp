@@ -22,7 +22,7 @@ namespace nrgljubljana_interface::dmft {
 
   /**
    * The occupancy of G at temperature T (T = 0: the step at ω = 0). degeneracy gives the number of equivalent copies
-   * each block stands for (the manifest's [structure] degeneracy), for every block of G and no other.
+   * each block stands for (the degeneracy of the model's blocks), for every block of G and no other.
    *
    * Throws std::invalid_argument for a non-finite G, a negative or non-finite T, and a degeneracy that does not cover
    * exactly the blocks of G with positive counts.

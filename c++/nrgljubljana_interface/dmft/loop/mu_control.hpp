@@ -45,7 +45,7 @@ namespace nrgljubljana_interface::dmft {
     g_w_t Sigma;
     /// μ of the solve
     double mu = 0;
-    /// The temperature, and the degeneracy of each block (the manifest's)
+    /// The temperature, and the degeneracy of each block (the model's)
     double T = 0;
     std::map<std::string, long> degeneracy = {};
   };

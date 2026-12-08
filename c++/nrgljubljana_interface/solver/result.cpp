@@ -90,7 +90,6 @@ namespace nrgljubljana_interface {
       h5_write(grp, "customfdm", t.customfdm);
       h5_write(grp, "tdfdm", t.tdfdm);
       write_energy_flow(grp, "energy_flow", t.energy_flow);
-      if (not t.chain.channels.empty()) nrg::h5_write(grp, "chain", t.chain);
     }
 
     void read_twist(h5::group g, std::string const &name, twist_result_t &t) {
@@ -104,8 +103,6 @@ namespace nrgljubljana_interface {
       h5_read(grp, "customfdm", t.customfdm);
       h5_read(grp, "tdfdm", t.tdfdm);
       read_energy_flow(grp, "energy_flow", t.energy_flow);
-      t.chain = {};
-      if (grp.has_key("chain")) nrg::h5_read(grp, "chain", t.chain);
     }
 
   } // namespace
@@ -133,8 +130,7 @@ namespace nrgljubljana_interface {
     h5_write(grp, "nrg_params", r.nrg_params);
     h5_write(grp, "model", r.model);
     h5_write(grp, "symtype", r.symtype);
-    h5_write(grp, "manifest", r.manifest);
-    h5_write(grp, "correlator_type", r.correlator_type);
+    h5_write(grp, "correlator_table", r.correlator_table);
     h5_write(grp, "nrg_revision", r.nrg_revision);
     h5_write(grp, "mesh", r.mesh);
     h5_write(grp, "z", r.z);
@@ -155,9 +151,7 @@ namespace nrgljubljana_interface {
     h5_read(grp, "nrg_params", r.nrg_params);
     h5_read(grp, "model", r.model);
     h5_read(grp, "symtype", r.symtype);
-    h5_read(grp, "manifest", r.manifest);
-    r.correlator_type.clear();
-    h5_read(grp, "correlator_type", r.correlator_type);
+    h5_read(grp, "correlator_table", r.correlator_table);
     h5_read(grp, "nrg_revision", r.nrg_revision);
     h5_read(grp, "mesh", r.mesh);
     h5_read(grp, "z", r.z);

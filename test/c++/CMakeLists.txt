@@ -6,7 +6,7 @@ endforeach()
 
 # List of all tests, by CTest label: unit (no NRG run), solver (short NRG runs), long (manual)
 #file(GLOB_RECURSE all_tests RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.cpp)
-set(unit_tests refreq_log.cpp hilbert_transform.cpp nrg_libraries.cpp nrg_adapters.cpp parameter_file.cpp manifest.cpp models.cpp solver_construction.cpp options_and_result.cpp param_rendering.cpp nrg_output.cpp broadening.cpp dmft_causality.cpp dmft_self_energy.cpp dmft_measurements.cpp dmft_lattice.cpp dmft_mixing.cpp dmft_mu_control.cpp dmft_convergence.cpp dmft_loop.cpp)
+set(unit_tests refreq_log.cpp hilbert_transform.cpp nrg_libraries.cpp nrg_adapters.cpp parameter_file.cpp models.cpp solver_construction.cpp options_and_result.cpp param_rendering.cpp nrg_output.cpp broadening.cpp dmft_causality.cpp dmft_self_energy.cpp dmft_measurements.cpp dmft_lattice.cpp dmft_mixing.cpp dmft_mu_control.cpp dmft_convergence.cpp dmft_loop.cpp)
 set(solver_tests siam.cpp solver_hdf5.cpp raw_results.cpp independent_solves.cpp deferred_broadening.cpp)
 set(long_tests)
 set(all_tests ${unit_tests} ${solver_tests} ${long_tests})
@@ -20,7 +20,6 @@ foreach(test ${all_tests})
   add_test(NAME ${test_name} COMMAND ${test_name} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test_dir})
   set_property(TEST ${test_name} APPEND PROPERTY ENVIRONMENT
     PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
-    NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
     NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
   )
   # Run clang-tidy if found
@@ -69,7 +68,6 @@ add_test(NAME raw_results_np2 COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FL
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/raw_results_np2)
 set_property(TEST raw_results_np2 APPEND PROPERTY ENVIRONMENT
   PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
-  NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
   NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
 )
 set_property(TEST raw_results_np2 APPEND PROPERTY LABELS solver)
@@ -81,7 +79,6 @@ add_test(NAME independent_solves_np2
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/independent_solves_np2)
 set_property(TEST independent_solves_np2 APPEND PROPERTY ENVIRONMENT
   PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
-  NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
   NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
 )
 set_property(TEST independent_solves_np2 APPEND PROPERTY LABELS solver)
@@ -93,12 +90,23 @@ add_test(NAME dmft_loop_np2 COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/dmft_loop_np2)
 set_property(TEST dmft_loop_np2 APPEND PROPERTY LABELS unit)
 
+# Construction on 2 ranks: rank 0 describes the model, every rank gets the same solver (own directory: the tests
+# selected write no files of their own)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/solver_construction_np2)
+add_test(NAME solver_construction_np2
+         COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS} $<TARGET_FILE:solver_construction>
+                 --gtest_filter=SolverConstruction.ShippedModels:SolverConstruction.BlockNames:SolverConstruction.Refused ${MPIEXEC_POSTFLAGS}
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/solver_construction_np2)
+set_property(TEST solver_construction_np2 APPEND PROPERTY ENVIRONMENT
+  NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
+)
+set_property(TEST solver_construction_np2 APPEND PROPERTY LABELS unit)
+
 # Deferred broadening in a fresh process, from the file the first run writes
 add_test(NAME deferred_broadening_fresh COMMAND deferred_broadening --gtest_filter=DeferredBroadeningFromFile.*
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_property(TEST deferred_broadening_fresh APPEND PROPERTY ENVIRONMENT
   PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
-  NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
   NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
 )
 set_property(TEST deferred_broadening_fresh APPEND PROPERTY LABELS solver)

@@ -78,7 +78,7 @@ TEST(RawResults, DefaultSolve) {
   EXPECT_EQ(r.z, (std::vector<double>{0.5, 1.0}));
   EXPECT_TRUE(r.complete_z_average);
   EXPECT_EQ(r.model, "SIAM");
-  EXPECT_NE(r.manifest.find("[correlators]"), std::string::npos);
+  EXPECT_TRUE(r.correlator_table.correlators.contains("G"));
   EXPECT_NE(r.nrg_revision.find("nrgljubljana@"), std::string::npos);
   ASSERT_EQ(r.twists.size(), 2u);
   for (auto const &t : r.twists) {

@@ -5,14 +5,14 @@
 
 namespace nrgljubljana_interface {
 
-  void validate_options(options_t const &r, templates::manifest_t const &m) {
+  void validate_options(options_t const &r, correlator_table_t const &t) {
     auto const fail = [](std::string const &what) { throw std::invalid_argument("Invalid solve options: " + what); };
 
     if (r.correlators) {
       if (not r.fdm and not r.correlators->empty()) fail("correlators require fdm=true");
       auto const &names = *r.correlators;
       for (std::size_t k = 0; k < names.size(); ++k) {
-        if (not m.correlators.contains(names[k])) fail("unknown correlator \"" + names[k] + "\" (not in the template's manifest)");
+        if (not t.correlators.contains(names[k])) fail("unknown correlator \"" + names[k] + "\" (not one the model provides)");
         if (std::find(names.begin(), names.begin() + static_cast<std::ptrdiff_t>(k), names[k]) != names.begin() + static_cast<std::ptrdiff_t>(k))
           fail("correlator \"" + names[k] + "\" given twice");
       }
@@ -27,11 +27,11 @@ namespace nrgljubljana_interface {
     }
   }
 
-  std::vector<std::string> selected_correlators(options_t const &r, templates::manifest_t const &m) {
+  std::vector<std::string> selected_correlators(options_t const &r, correlator_table_t const &t) {
     if (r.correlators) return *r.correlators;
     std::vector<std::string> all;
     if (r.fdm)
-      for (auto const &[name, entries] : m.correlators) all.push_back(name);
+      for (auto const &[name, entries] : t.correlators) all.push_back(name);
     return all;
   }
 

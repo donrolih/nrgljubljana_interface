@@ -15,32 +15,24 @@ using namespace nrgljubljana_interface;
 
 namespace {
 
-  templates::manifest_t const manifest = templates::parse_manifest(R"([template]
-format=1
-model=SIAM
-symtype=QS
-channels=1
-ops=n_d A_d self_d sigma_d SigmaHartree
-params=U1 eps1
-[structure]
-gf=imp:1
-degeneracy=imp:2
-[bath]
-coefficient_channels=imp[0,0]
-[correlators]
-G imp[0,0]=A_d-A_d
-F_l imp[0,0]=self_d-A_d
-F_r imp[0,0]=A_d-self_d
-I imp[0,0]=self_d-self_d
-chi_NN imp[0,0]=n_d-n_d
-[hartree]
-imp[0,0]=SigmaHartree
-)");
+  correlator_entry_t entry(std::string const &op1, std::string const &op2, std::string const &type) {
+    return {{"imp", 0, 0}, op1 + "-" + op2, op1, op2, "", type};
+  }
+
+  // The SIAM in QS: G, F_l, F_r, I and chi_NN
+  correlator_table_t const table{{{"imp", 1}},
+                                 {"n_d", "A_d", "self_d", "sigma_d", "SigmaHartree"},
+                                 {{"G", {entry("A_d", "A_d", "d")}},
+                                  {"F_l", {entry("self_d", "A_d", "d")}},
+                                  {"F_r", {entry("A_d", "self_d", "d")}},
+                                  {"I", {entry("self_d", "self_d", "d")}},
+                                  {"chi_NN", {entry("n_d", "n_d", "s")}}},
+                                 {{{"imp", 0, 0}, "SigmaHartree"}}};
 
   // The error message of validate_options, or "" if the options are valid
   std::string error_of(options_t const &r) {
     try {
-      validate_options(r, manifest);
+      validate_options(r, table);
     } catch (std::invalid_argument const &e) { return e.what(); }
     return {};
   }
@@ -55,14 +47,14 @@ imp[0,0]=SigmaHartree
 
 TEST(Options, DefaultsAreValid) {
   EXPECT_EQ(error_of({}), "");
-  EXPECT_EQ(selected_correlators({}, manifest), (names{"F_l", "F_r", "G", "I", "chi_NN"}));
+  EXPECT_EQ(selected_correlators({}, table), (names{"F_l", "F_r", "G", "I", "chi_NN"}));
 }
 
 TEST(Options, UnsetCorrelatorsFollowFdm) {
   options_t r;
   r.fdm = false;
   EXPECT_EQ(error_of(r), "");
-  EXPECT_TRUE(selected_correlators(r, manifest).empty());
+  EXPECT_TRUE(selected_correlators(r, table).empty());
   r.correlators = names{};
   EXPECT_EQ(error_of(r), "");
 }
@@ -78,7 +70,7 @@ TEST(Options, Correlators) {
   options_t r;
   r.correlators = names{"G", "chi_NN"};
   EXPECT_EQ(error_of(r), "");
-  EXPECT_EQ(selected_correlators(r, manifest), (names{"G", "chi_NN"}));
+  EXPECT_EQ(selected_correlators(r, table), (names{"G", "chi_NN"}));
   r.correlators = names{"G", "chi_SS"};
   EXPECT_TRUE(contains(error_of(r), "unknown correlator \"chi_SS\""));
   r.correlators = names{"G", "G"};
@@ -148,8 +140,7 @@ namespace {
     r.nrg_params.bins     = 50;
     r.model               = "SIAM";
     r.symtype             = "QS";
-    r.manifest            = manifest.text;
-    r.correlator_type     = {{"A_d-A_d", "d"}, {"n_d-n_d", "s"}};
+    r.correlator_table    = table;
     r.nrg_revision        = "donrolih/nrgljubljana@c928cc55";
     r.z                   = {0.5, 1.0};
     r.complete_z_average  = true;
@@ -185,8 +176,7 @@ namespace {
     EXPECT_EQ(a.nrg_params.bins, b.nrg_params.bins);
     EXPECT_EQ(a.model, b.model);
     EXPECT_EQ(a.symtype, b.symtype);
-    EXPECT_EQ(a.manifest, b.manifest);
-    EXPECT_EQ(a.correlator_type, b.correlator_type);
+    EXPECT_EQ(a.correlator_table, b.correlator_table);
     EXPECT_EQ(a.nrg_revision, b.nrg_revision);
     EXPECT_EQ(a.mesh, b.mesh);
     EXPECT_EQ(a.z, b.z);
@@ -215,6 +205,19 @@ namespace {
   }
 
 } // namespace
+
+TEST(CorrelatorTable, H5RoundTrip) {
+  auto polarized = table;
+  polarized.correlators["G"].push_back({{"dn", 0, 0}, "A_d-A_d-d", "A_d", "A_d", "d", "d"});
+  {
+    h5::file f("correlator_table.h5", 'w');
+    h5_write(f, "table", polarized);
+    h5_write(f, "empty", correlator_table_t{});
+  }
+  h5::file f("correlator_table.h5", 'r');
+  EXPECT_EQ(h5::read<correlator_table_t>(f, "table"), polarized);
+  EXPECT_EQ(h5::read<correlator_table_t>(f, "empty"), correlator_table_t{});
+}
 
 TEST(Result, H5RoundTrip) {
   auto const r = sample_result();
