@@ -1,0 +1,74 @@
+// A model in the language of nrginit++: where its files are, and the block structure of its Green's functions.
+
+#pragma once
+
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace nrgljubljana_interface::models {
+
+  /// Block names and sizes; the same type as triqs::hilbert_space::gf_struct_t
+  using gf_struct_t = std::vector<std::pair<std::string, long>>;
+
+  /// The files of a model and their text
+  struct model_files_t {
+    /// The model.m used, as an absolute path
+    std::string model_file;
+    std::string model_text;
+    /// The text of modeloperators.m, if the model has one
+    std::optional<std::string> operators_text;
+  };
+
+  /// The model directory used when none is given: $NRGIF_MODEL_DIR if set, else the installed models
+  std::string default_model_dir();
+
+  /**
+   * Find the files of a model.
+   *
+   * model is a file ending in .m (with a modeloperators.m next to it used if present), a name without '/' (the
+   * directory modeldir/model) or the path of a directory. In a directory each file is taken from its subdirectory
+   * symtype if there, else from the directory itself. An empty modeldir means default_model_dir(). Throws
+   * std::invalid_argument, naming the paths tried, if there is no model.m.
+   */
+  model_files_t find_model(std::string const &model, std::string const &symtype, std::string const &modeldir);
+
+  /// The spin of a block component; both for a component that stands for both spins (degeneracy 2)
+  enum class spin_t { up, down, both };
+
+  /// One component of a block: an impurity orbital (an index into the model's orbitals), its spin, and whether it
+  /// is the hole (creation) part of a Nambu spinor
+  struct component_t {
+    long orbital;
+    spin_t spin;
+    bool hole = false;
+    bool operator==(component_t const &) const = default;
+  };
+
+  /// A block of the Green's functions: its name, its degeneracy and its components
+  struct block_t {
+    std::string name;
+    long degeneracy;
+    std::vector<component_t> components;
+    bool operator==(block_t const &) const = default;
+  };
+
+  using block_structure_t = std::vector<block_t>;
+
+  /// The blocks of a symmetry type for a model with the given number of impurity orbitals: QS and ISO one block imp
+  /// (degeneracy 2), QSZ the blocks up and dn. Throws std::invalid_argument for another symmetry type or no orbital.
+  block_structure_t block_structure(std::string const &symtype, long orbitals);
+
+  /// The blocks with the names of block_names (default name to new name). Throws std::invalid_argument if a name
+  /// is not a block, a new name is empty, or two blocks get the same name.
+  block_structure_t renamed(block_structure_t blocks, std::map<std::string, std::string> const &block_names);
+
+  /// Name and size of each block
+  gf_struct_t gf_struct(block_structure_t const &blocks);
+
+  /// Degeneracy of each block, by name
+  std::map<std::string, long> degeneracy(block_structure_t const &blocks);
+
+} // namespace nrgljubljana_interface::models

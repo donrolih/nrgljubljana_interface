@@ -139,6 +139,9 @@ include(GNUInstallDirs)
 # Template library
 add_subdirectory(templates)
 
+# Model library
+add_subdirectory(models)
+
 # ###
 # MPI
 

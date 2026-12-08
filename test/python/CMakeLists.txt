@@ -21,6 +21,7 @@ foreach(test ${all_tests})
     "PATH=path_list_prepend:${nrgljubljana_BINARY_DIR}/tools")
   set_property(TEST Py_${test_name} APPEND PROPERTY ENVIRONMENT
     NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
+    NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
     ${SANITIZER_RT_PRELOAD}
   )
 endforeach()
@@ -44,6 +45,7 @@ macro(add_mpi_test TestName NumProc)
     "PATH=path_list_prepend:${nrgljubljana_BINARY_DIR}/tools")
   set_property(TEST ${TestName}_np${NumProc} APPEND PROPERTY ENVIRONMENT
     NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
+    NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
     ${SANITIZER_RT_PRELOAD}
   )
   set_property(TEST ${TestName}_np${NumProc} APPEND PROPERTY LABELS solver)

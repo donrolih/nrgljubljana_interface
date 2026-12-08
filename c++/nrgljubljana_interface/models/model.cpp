@@ -1,0 +1,102 @@
+#include "./model.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+
+namespace nrgljubljana_interface::models {
+
+  namespace {
+
+    namespace fs = std::filesystem;
+
+    std::string read_text(fs::path const &file) {
+      std::ifstream in(file);
+      if (not in) throw std::invalid_argument("Cannot read " + file.string());
+      std::ostringstream text;
+      text << in.rdbuf();
+      return text.str();
+    }
+
+    std::optional<std::string> read_if_present(fs::path const &file) {
+      if (not fs::is_regular_file(file)) return std::nullopt;
+      return read_text(file);
+    }
+
+    std::string names(block_structure_t const &blocks) {
+      std::string text;
+      for (auto const &b : blocks) text += (text.empty() ? "" : ", ") + b.name;
+      return text;
+    }
+
+  } // namespace
+
+  std::string default_model_dir() {
+    if (char const *dir = std::getenv("NRGIF_MODEL_DIR")) return dir;
+    return NRGIF_MODEL_DIR;
+  }
+
+  model_files_t find_model(std::string const &model, std::string const &symtype, std::string const &modeldir) {
+    if (model.empty()) throw std::invalid_argument("model: empty");
+    if (model.ends_with(".m")) {
+      auto const file = fs::absolute(model);
+      if (not fs::is_regular_file(file)) throw std::invalid_argument("model=" + model + ": no file " + file.string());
+      return {file.string(), read_text(file), read_if_present(file.parent_path() / "modeloperators.m")};
+    }
+    auto const directory = fs::absolute(model.find('/') == std::string::npos ? fs::path(modeldir.empty() ? default_model_dir() : modeldir) / model : fs::path(model));
+    if (not fs::is_directory(directory)) throw std::invalid_argument("model=" + model + ": no model directory " + directory.string());
+    auto const pick = [&](std::string const &name) -> std::optional<fs::path> {
+      for (auto const &dir : {directory / symtype, directory})
+        if (fs::is_regular_file(dir / name)) return dir / name;
+      return std::nullopt;
+    };
+    auto const file = pick("model.m");
+    if (not file)
+      throw std::invalid_argument("model=" + model + ": no model.m in " + (directory / symtype).string() + " or " + directory.string());
+    auto const operators = pick("modeloperators.m");
+    return {file->string(), read_text(*file), operators ? std::optional(read_text(*operators)) : std::nullopt};
+  }
+
+  block_structure_t block_structure(std::string const &symtype, long orbitals) {
+    if (orbitals < 1) throw std::invalid_argument("A model needs at least one impurity orbital");
+    auto const components = [orbitals](spin_t spin) {
+      std::vector<component_t> result;
+      for (long i = 0; i < orbitals; ++i) result.push_back({i, spin});
+      return result;
+    };
+    if (symtype == "QS" or symtype == "ISO") return {{"imp", 2, components(spin_t::both)}};
+    if (symtype == "QSZ") return {{"up", 1, components(spin_t::up)}, {"dn", 1, components(spin_t::down)}};
+    throw std::invalid_argument("symtype=" + symtype + ": models support QS, QSZ and ISO");
+  }
+
+  block_structure_t renamed(block_structure_t blocks, std::map<std::string, std::string> const &block_names) {
+    for (auto const &[from, to] : block_names) {
+      auto block = std::find_if(blocks.begin(), blocks.end(), [&from](auto const &b) { return b.name == from; });
+      if (block == blocks.end()) throw std::invalid_argument("block_names: " + from + " is not a block (blocks: " + names(blocks) + ")");
+      if (to.empty()) throw std::invalid_argument("block_names: an empty name for block " + from);
+    }
+    for (auto &b : blocks)
+      if (auto const entry = block_names.find(b.name); entry != block_names.end()) b.name = entry->second;
+    std::set<std::string> seen;
+    for (auto const &b : blocks)
+      if (not seen.insert(b.name).second) throw std::invalid_argument("block_names: two blocks named " + b.name);
+    return blocks;
+  }
+
+  gf_struct_t gf_struct(block_structure_t const &blocks) {
+    gf_struct_t result;
+    for (auto const &b : blocks) result.emplace_back(b.name, static_cast<long>(b.components.size()));
+    return result;
+  }
+
+  std::map<std::string, long> degeneracy(block_structure_t const &blocks) {
+    std::map<std::string, long> result;
+    for (auto const &b : blocks) result[b.name] = b.degeneracy;
+    return result;
+  }
+
+} // namespace nrgljubljana_interface::models

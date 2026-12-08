@@ -6,7 +6,7 @@ endforeach()
 
 # List of all tests, by CTest label: unit (no NRG run), solver (short NRG runs), long (manual)
 #file(GLOB_RECURSE all_tests RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.cpp)
-set(unit_tests refreq_log.cpp hilbert_transform.cpp nrg_libraries.cpp nrg_adapters.cpp parameter_file.cpp manifest.cpp solver_construction.cpp options_and_result.cpp param_rendering.cpp nrg_output.cpp broadening.cpp dmft_causality.cpp dmft_self_energy.cpp dmft_measurements.cpp dmft_lattice.cpp dmft_mixing.cpp dmft_mu_control.cpp dmft_convergence.cpp dmft_loop.cpp)
+set(unit_tests refreq_log.cpp hilbert_transform.cpp nrg_libraries.cpp nrg_adapters.cpp parameter_file.cpp manifest.cpp models.cpp solver_construction.cpp options_and_result.cpp param_rendering.cpp nrg_output.cpp broadening.cpp dmft_causality.cpp dmft_self_energy.cpp dmft_measurements.cpp dmft_lattice.cpp dmft_mixing.cpp dmft_mu_control.cpp dmft_convergence.cpp dmft_loop.cpp)
 set(solver_tests siam.cpp solver_hdf5.cpp raw_results.cpp independent_solves.cpp deferred_broadening.cpp)
 set(long_tests)
 set(all_tests ${unit_tests} ${solver_tests} ${long_tests})
@@ -21,6 +21,7 @@ foreach(test ${all_tests})
   set_property(TEST ${test_name} APPEND PROPERTY ENVIRONMENT
     PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
     NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
+    NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
   )
   # Run clang-tidy if found
   if(CLANG_TIDY_EXECUTABLE)
@@ -69,6 +70,7 @@ add_test(NAME raw_results_np2 COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FL
 set_property(TEST raw_results_np2 APPEND PROPERTY ENVIRONMENT
   PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
   NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
+  NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
 )
 set_property(TEST raw_results_np2 APPEND PROPERTY LABELS solver)
 
@@ -80,6 +82,7 @@ add_test(NAME independent_solves_np2
 set_property(TEST independent_solves_np2 APPEND PROPERTY ENVIRONMENT
   PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
   NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
+  NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
 )
 set_property(TEST independent_solves_np2 APPEND PROPERTY LABELS solver)
 
@@ -96,6 +99,7 @@ add_test(NAME deferred_broadening_fresh COMMAND deferred_broadening --gtest_filt
 set_property(TEST deferred_broadening_fresh APPEND PROPERTY ENVIRONMENT
   PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
   NRGIF_TEMPLATE_DIR=${PROJECT_SOURCE_DIR}/templates
+  NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
 )
 set_property(TEST deferred_broadening_fresh APPEND PROPERTY LABELS solver)
 set_tests_properties(deferred_broadening PROPERTIES FIXTURES_SETUP deferred_broadening_file)
