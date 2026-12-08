@@ -6,7 +6,7 @@
     "vs_reference": 0.0
   },
   "method": "max |a.data - b.data| over all blocks and points (as h5diff), per Green's function; runs at 1 and 8 BLAS threads (OpenBLAS via FlexiBLAS)",
-  "reference_from": "The output of this test at 1 BLAS thread, through the script route of its template, recorded before the template is replaced by a model (M6).",
-  "measured_with": "NRG Ljubljana 6b42dc6c (rokzitko/nrgljubljana), TRIQS 4.0.2, foss/2026.1",
-  "date": "2026-12-07"
+  "reference_from": "The output of this test at 1 BLAS thread. Recorded anew from the model Holstein in QS with Nph=10 as a model parameter (M6.8), with Steffen interpolation of Gamma (the default): the previous reference, from the script route of the template Holstein/Nph=10, interpolated linearly; the model route with linear interpolation reproduced it to 5.8e-10 in G, with Steffen the difference was 5.8e-3 in G.",
+  "measured_with": "NRG Ljubljana 692ec7d8 (donrolih/nrgljubljana), TRIQS 4.0.2, foss/2026.1",
+  "date": "2026-12-08"
 }
