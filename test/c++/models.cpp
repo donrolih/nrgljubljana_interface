@@ -74,6 +74,34 @@ TEST(Models, Renamed) {
   EXPECT_NE(error_of([] { renamed(block_structure("QS", 1), {{"imp", ""}}); }).find("an empty name"), std::string::npos);
 }
 
+TEST(Models, ModeMap) {
+  for (std::string symtype : {"QS", "ISO"}) {
+    EXPECT_EQ(mode_map(block_structure(symtype, 1), 1), (std::vector<chain_mode_t>{{"imp", 0}}));
+    EXPECT_EQ(mode_map(block_structure(symtype, 2), 2), (std::vector<chain_mode_t>{{"imp", 0}, {"imp", 1}}));
+  }
+  EXPECT_EQ(mode_map(block_structure("QSZ", 1), 1), (std::vector<chain_mode_t>{{"up", 0}, {"dn", 0}}));
+  EXPECT_EQ(mode_map(block_structure("QSZ", 2), 2), (std::vector<chain_mode_t>{{"up", 0}, {"dn", 0}, {"up", 1}, {"dn", 1}}));
+  // A side-coupled orbital (n = 2, K = 1) has no mode
+  EXPECT_EQ(mode_map(block_structure("QS", 2), 1), (std::vector<chain_mode_t>{{"imp", 0}}));
+  EXPECT_EQ(mode_map(block_structure("QSZ", 2), 1), (std::vector<chain_mode_t>{{"up", 0}, {"dn", 0}}));
+  // Renamed blocks keep their modes
+  EXPECT_EQ(mode_map(renamed(block_structure("QSZ", 1), {{"up", "u"}}), 1), (std::vector<chain_mode_t>{{"u", 0}, {"dn", 0}}));
+  EXPECT_NE(error_of([] { mode_map(block_structure("QS", 1), 2); }).find("between 1 and"), std::string::npos);
+  EXPECT_NE(error_of([] { mode_map(block_structure("QS", 1), 0); }).find("between 1 and"), std::string::npos);
+}
+
+TEST(Models, ModeOf) {
+  auto const blocks = block_structure("QSZ", 2);
+  auto const modes  = mode_map(blocks, 2);
+  // There and back
+  for (long m = 0; m < long(modes.size()); ++m) EXPECT_EQ(mode_of(modes, blocks, modes[m].block, modes[m].index), m);
+  auto const side = mode_map(blocks, 1);
+  EXPECT_EQ(mode_of(side, blocks, "dn", 0), 1);
+  EXPECT_EQ(mode_of(side, blocks, "up", 1), -1);
+  EXPECT_NE(error_of([&] { mode_of(side, blocks, "imp", 0); }).find("imp[0] is not a component"), std::string::npos);
+  EXPECT_NE(error_of([&] { mode_of(side, blocks, "up", 2); }).find("up[2] is not a component"), std::string::npos);
+}
+
 TEST(Models, ShippedModels) {
   // The tests point $NRGIF_MODEL_DIR at the repository's models
   auto const siam = find_model("SIAM", "QS", "");

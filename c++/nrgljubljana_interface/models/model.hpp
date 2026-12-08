@@ -71,4 +71,22 @@ namespace nrgljubljana_interface::models {
   /// Degeneracy of each block, by name
   std::map<std::string, long> degeneracy(block_structure_t const &blocks);
 
+  /// A mode of the Wilson chain: the block component of G it couples to
+  struct chain_mode_t {
+    std::string block;
+    long index = 0;
+    bool operator==(chain_mode_t const &) const = default;
+  };
+
+  /**
+   * The modes of the chain of a model with channels bath-coupled orbitals (the orbitals 0..channels-1; the others are
+   * side-coupled): one per component of a bath-coupled orbital, ordered by orbital and, within an orbital, up before
+   * down. QS and ISO: mode k is imp[k]; QSZ: mode 2k is up[k], mode 2k+1 is dn[k]. Throws std::invalid_argument if
+   * channels is not between 1 and the number of orbitals.
+   */
+  std::vector<chain_mode_t> mode_map(block_structure_t const &blocks, long channels);
+
+  /// The mode of a block component, or -1 if it is side-coupled; throws std::invalid_argument if it is not a component
+  long mode_of(std::vector<chain_mode_t> const &modes, block_structure_t const &blocks, std::string const &block, long index);
+
 } // namespace nrgljubljana_interface::models

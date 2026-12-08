@@ -7,6 +7,7 @@
 #include <set>
 #include <sstream>
 #include <stdexcept>
+#include <tuple>
 
 namespace nrgljubljana_interface::models {
 
@@ -97,6 +98,38 @@ namespace nrgljubljana_interface::models {
     std::map<std::string, long> result;
     for (auto const &b : blocks) result[b.name] = b.degeneracy;
     return result;
+  }
+
+  std::vector<chain_mode_t> mode_map(block_structure_t const &blocks, long channels) {
+    long orbitals = 0;
+    for (auto const &b : blocks)
+      for (auto const &c : b.components) orbitals = std::max(orbitals, c.orbital + 1);
+    if (channels < 1 or channels > orbitals)
+      throw std::invalid_argument("The model has " + std::to_string(channels) + " channels and " + std::to_string(orbitals)
+                                  + " impurity orbitals; it needs between 1 and that many channels");
+    struct entry_t {
+      long orbital;
+      int spin;
+      chain_mode_t mode;
+    };
+    std::vector<entry_t> entries;
+    for (auto const &b : blocks)
+      for (long i = 0; i < long(b.components.size()); ++i) {
+        auto const &c = b.components[i];
+        if (c.orbital < channels) entries.push_back({c.orbital, c.spin == spin_t::down ? 1 : 0, {b.name, i}});
+      }
+    std::stable_sort(entries.begin(), entries.end(), [](auto const &a, auto const &b) { return std::tie(a.orbital, a.spin) < std::tie(b.orbital, b.spin); });
+    std::vector<chain_mode_t> result;
+    for (auto const &e : entries) result.push_back(e.mode);
+    return result;
+  }
+
+  long mode_of(std::vector<chain_mode_t> const &modes, block_structure_t const &blocks, std::string const &block, long index) {
+    auto const b = std::find_if(blocks.begin(), blocks.end(), [&block](auto const &x) { return x.name == block; });
+    if (b == blocks.end() or index < 0 or index >= long(b->components.size()))
+      throw std::invalid_argument(block + "[" + std::to_string(index) + "] is not a component of the blocks (" + names(blocks) + ")");
+    auto const m = std::find(modes.begin(), modes.end(), chain_mode_t{block, index});
+    return m == modes.end() ? -1 : long(m - modes.begin());
   }
 
 } // namespace nrgljubljana_interface::models

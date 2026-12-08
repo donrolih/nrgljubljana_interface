@@ -32,7 +32,8 @@ susceptibilities and thermodynamic/expectation values for quantum impurity model
 from .solver import Solver, broaden
 from .solver_core import SolverCore, hilbert_transform_refreq, hilbert_transform_elementwise
 from .solver_core import OptionsT, ResultT, TwistResultT, BroadeningParamsT, CorrelatorTableT, CorrelatorEntryT, HartreeTermT, BlockElementT
+from .solver_core import TwistChainT, WilsonChainT, ChainModeT
 from triqs.mesh import MeshReFreqLog
 from triqs.gfs.descriptors import Flat, SemiCircular, Omega
 
-__all__ = ['Solver', 'SolverCore', 'broaden', 'OptionsT', 'ResultT', 'TwistResultT', 'BroadeningParamsT', 'CorrelatorTableT', 'CorrelatorEntryT', 'HartreeTermT', 'BlockElementT', 'MeshReFreqLog', 'Flat', 'SemiCircular', 'Omega']
+__all__ = ['Solver', 'SolverCore', 'broaden', 'OptionsT', 'ResultT', 'TwistResultT', 'BroadeningParamsT', 'CorrelatorTableT', 'CorrelatorEntryT', 'HartreeTermT', 'BlockElementT', 'TwistChainT', 'WilsonChainT', 'ChainModeT', 'MeshReFreqLog', 'Flat', 'SemiCircular', 'Omega']

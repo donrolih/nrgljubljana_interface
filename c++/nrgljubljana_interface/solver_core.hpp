@@ -24,7 +24,9 @@
 #include "./params.hpp"
 #include "./types.hpp"
 #include "./models/model.hpp"
+#include "./nrg/chain.hpp"
 #include "./nrg/describe.hpp"
+#include "./solver/chains.hpp"
 #include "./solver/correlators.hpp"
 #include "./solver/options.hpp"
 #include "./solver/result.hpp"
@@ -63,8 +65,9 @@ namespace nrgljubljana_interface {
     models::model_files_t model_files_;
     nrg::model_description_t description_;
 
-    // The blocks of G, Σ and Δ
+    // The blocks of G, Σ and Δ, and the block component of each mode of the chain
     models::block_structure_t blocks_;
+    std::vector<models::chain_mode_t> modes_;
 
     // The correlators a solve can give
     correlator_table_t correlator_table_;
@@ -137,6 +140,20 @@ namespace nrgljubljana_interface {
     void solve(solve_params_t const &solve_params, options_t const &options);
 
     /**
+     * @brief The Wilson chain of each twist, from Delta_w.
+     *
+     * @details Γ of the bath-coupled components of Delta_w (rows and columns of side-coupled orbitals must be zero),
+     * made causal with Gamma_floor, over the modes of the chain (QS, ISO: imp[k]; QSZ: up[k], dn[k]), discretized
+     * for each z of the options (i/Nz if none are given). Collective over the solver's ranks: rank 0 discretizes and
+     * broadcasts the chains.
+     *
+     * @param solve_params Parameters of the solve (Lambda, Nz, Tmin, bandrescale, Gamma_floor, ...).
+     * @param options Options of the solve (z).
+     * @return The chain of each twist, with its modes.
+     */
+    std::vector<twist_chain_t> discretize(solve_params_t const &solve_params, options_t const &options = {});
+
+    /**
      * @brief Process twist results into a result, as solve() does, and fill the result containers.
      *
      * @details The twists are those of the results, in their order; the parameters and options decide the
@@ -179,6 +196,9 @@ namespace nrgljubljana_interface {
     /// The correlators a solve can give
     C2PY_IGNORE correlator_table_t const &correlator_table() const { return correlator_table_; }
 
+    /// The block component of G each mode of the chain couples to
+    [[nodiscard]] std::vector<models::chain_mode_t> const &chain_modes() const { return modes_; }
+
     /// The degeneracy of each block of G: the number of equivalent copies it stands for (2 for both spins in one block)
     [[nodiscard]] std::map<std::string, long> degeneracy() const { return models::degeneracy(blocks_); }
 
@@ -202,6 +222,13 @@ namespace nrgljubljana_interface {
     void set_params();
 
    private:
+    // nrg_params as given before and after a call: the values resolved for each twist are in its param file
+    struct restore_nrg_params_t {
+      nrg_params_t &target;
+      nrg_params_t saved;
+      ~restore_nrg_params_t() { target = saved; }
+    };
+
     // The options and the solve parameters of a call, checked; bandrescale resolved
     void prepare(solve_params_t const &sp, options_t const &opts);
 
@@ -210,6 +237,12 @@ namespace nrgljubljana_interface {
 
     // Process the raw results, fill the containers and keep the result
     void finish(result_t &r);
+
+    // The [param] section of the chain of twist z, and its chain length
+    nrg::param_section_t chain_param(double z, unsigned &nmax);
+
+    // The chains of the twists z on the calling rank, from Delta_w; the log to log_file if not empty
+    std::vector<twist_chain_t> chains(std::vector<double> const &z, std::string const &log_file);
 
    public:
     /// Parameters used for the solver construction.

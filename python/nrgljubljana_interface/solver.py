@@ -136,6 +136,17 @@ class Solver(SolverCore):
         sp, options = _solve_arguments(args, params_kw)
         return SolverCore.solve(self, sp, options)
 
+    def discretize(self, *args, **params_kw):
+        """
+        The Wilson chain of each twist, from Delta_w.
+
+        Takes the arguments of solve(); the twists are the option z, or i/Nz. Returns a TwistChainT per twist: the
+        chain (WilsonChainT: V, E, T over the modes) and the block component of G of each mode. Collective over the
+        solver's ranks.
+        """
+        sp, options = _solve_arguments(args, params_kw)
+        return SolverCore.discretize(self, sp, options)
+
     def process(self, results, *args, **params_kw):
         """
         Process twist results (TwistResultT) into a result, as solve() does, and fill the result containers

@@ -32,14 +32,17 @@
 #include <iostream>
 #include <memory>
 #include <numbers>
+#include <sstream>
 #include <utility>
 #include <vector>
 
 #include <mpi/mpi.hpp>
 #include <mpi/string.hpp>
+#include <nda/mpi.hpp>
 
 #include "openmp.hpp"
 #include "solver/param_file.hpp"
+#include "nrg/parameter_file.hpp"
 #include "nrg/revision.hpp"
 
 namespace nrgljubljana_interface {
@@ -84,6 +87,67 @@ namespace nrgljubljana_interface {
       files.operators_text = has_operators ? std::optional(operators) : std::nullopt;
       mpi::broadcast(description.channels, comm, 0);
       broadcast_strings(description.impurity_orbitals, comm);
+    }
+
+    void broadcast_matrix(nda::matrix<std::complex<double>> &m, mpi::communicator const &comm) {
+      long rows = m.extent(0), cols = m.extent(1);
+      mpi::broadcast(rows, comm, 0);
+      mpi::broadcast(cols, comm, 0);
+      if (comm.rank() != 0) m = nda::matrix<std::complex<double>>(rows, cols);
+      mpi::broadcast(m, comm, 0);
+    }
+
+    void broadcast_matrices(std::vector<nda::matrix<std::complex<double>>> &v, mpi::communicator const &comm) {
+      long n = long(v.size());
+      mpi::broadcast(n, comm, 0);
+      v.resize(n);
+      for (auto &m : v) broadcast_matrix(m, comm);
+    }
+
+    // The chains of rank 0 to every rank
+    void broadcast_chains(std::vector<twist_chain_t> &chains, mpi::communicator const &comm) {
+      if (comm.size() == 1) return;
+      long n = long(chains.size());
+      mpi::broadcast(n, comm, 0);
+      chains.resize(n);
+      for (auto &t : chains) {
+        auto &c = t.chain;
+        mpi::broadcast(c.z, comm, 0);
+        mpi::broadcast(c.Lambda, comm, 0);
+        mpi::broadcast(c.bandrescale, comm, 0);
+        mpi::broadcast(c.modes, comm, 0);
+        mpi::broadcast(c.nmax, comm, 0);
+        mpi::broadcast(c.gauge, comm, 0);
+        long complex = c.complex ? 1 : 0;
+        mpi::broadcast(complex, comm, 0);
+        c.complex = complex != 0;
+        broadcast_matrix(c.V, comm);
+        broadcast_matrices(c.E, comm);
+        broadcast_matrices(c.T, comm);
+        long blocks = long(c.blocks.size());
+        mpi::broadcast(blocks, comm, 0);
+        c.blocks.resize(blocks);
+        for (auto &b : c.blocks) {
+          long size = long(b.size());
+          mpi::broadcast(size, comm, 0);
+          b.resize(size);
+          for (auto &m : b) mpi::broadcast(m, comm, 0);
+        }
+        long modes = long(t.modes.size());
+        mpi::broadcast(modes, comm, 0);
+        t.modes.resize(modes);
+        for (auto &m : t.modes) {
+          mpi::broadcast(m.block, comm, 0);
+          mpi::broadcast(m.index, comm, 0);
+        }
+      }
+    }
+
+    std::string number(double x) {
+      std::ostringstream os;
+      os.precision(17);
+      os << x;
+      return os.str();
     }
 
     void write_file(std::filesystem::path const &file, std::string const &text) {
@@ -140,6 +204,9 @@ namespace nrgljubljana_interface {
   void solver_core::setup() {
     try {
       blocks_ = models::renamed(models::block_structure(constr_params.symtype, long(description_.impurity_orbitals.size())), constr_params.block_names);
+    } catch (std::invalid_argument const &e) { TRIQS_RUNTIME_ERROR << e.what(); }
+    try {
+      modes_ = models::mode_map(blocks_, description_.channels);
     } catch (std::invalid_argument const &e) { TRIQS_RUNTIME_ERROR << e.what(); }
     gf_struct    = models::gf_struct(blocks_);
     Delta_struct = gf_struct;
@@ -302,6 +369,56 @@ namespace nrgljubljana_interface {
       return w;
     else
       TRIQS_RUNTIME_ERROR << "Failed to create a directory for temporary files.";
+  }
+
+  nrg::param_section_t solver_core::chain_param(double z, unsigned &nmax) {
+    solve_params_t const &sp = *last_solve_params;
+    // Each twist from the same nrg_params: set_params resolves defaults (xmax, mMAX) into them
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    nrg_params.z = z;
+    set_params();
+    auto sections = nrg::read_parameter_sections(render_param_file(constr_params, sp, nrg_params, {}), "param");
+    auto param    = sections.at("param");
+    param["density_interpolation"] = nrg_params.density_interpolation;
+    if (sp.Tmin > 0) {
+      auto with_tmin = param;
+      with_tmin.erase("Nmax");
+      with_tmin["Tmin"] = number(sp.Tmin);
+      nmax              = nrg::chain_length(with_tmin);
+    } else {
+      if (restore.saved.Nmax < 1) throw std::invalid_argument("with Tmin <= 0 the chain length needs Nmax (set_nrg_params) >= 1");
+      nmax = unsigned(restore.saved.Nmax);
+    }
+    param["Nmax"] = std::to_string(nmax);
+    return param;
+  }
+
+  std::vector<twist_chain_t> solver_core::chains(std::vector<double> const &z, std::string const &log_file) {
+    auto const gamma = chain_gamma(Delta_w, blocks_, modes_, last_solve_params->Gamma_floor);
+    unsigned longest = 0;
+    nrg::param_section_t param;
+    for (auto const x : z) {
+      unsigned nmax = 0;
+      auto p        = chain_param(x, nmax);
+      if (param.empty()) param = p;
+      longest = std::max(longest, nmax);
+    }
+    param["Nmax"] = std::to_string(longest);
+    param["mMAX"] = std::to_string(std::max(80u, 2 * longest));
+    nrg::validate_chain_parameters(param);
+    std::vector<twist_chain_t> result;
+    for (auto &c : nrg::discretize(gamma.gamma, param, z, longest, log_file)) result.push_back({std::move(c), modes_});
+    return result;
+  }
+
+  std::vector<twist_chain_t> solver_core::discretize(solve_params_t const &sp, options_t const &opts) {
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    prepare(sp, opts);
+    auto const z = twist_values(options, sp.Nz);
+    std::vector<twist_chain_t> result;
+    on_rank_0(comm, [&] { result = chains(z, ""); });
+    broadcast_chains(result, comm);
+    return result;
   }
 
   result_t solver_core::process(std::vector<twist_result_t> const &results, solve_params_t const &sp, options_t const &opts) {
