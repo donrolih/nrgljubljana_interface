@@ -6,7 +6,7 @@
     "vs_reference": 0.0
   },
   "method": "max |a.data - b.data| over all blocks and points (as h5diff), per Green's function; runs at 1 and 8 BLAS threads (OpenBLAS via FlexiBLAS)",
-  "reference_from": "The output of this test at 1 BLAS thread, processed in-process (NRG Ljubljana numerics: broadening, and Kramers-Kronig with the analytic kernel on Steffen interpolation). Replaces the reference from the process script, whose kk used QAG on Akima interpolation: the real parts and Sigma differ from it.",
-  "measured_with": "NRG Ljubljana c928cc55 (donrolih/nrgljubljana, template-operators), TRIQS 4.0.2, foss/2026.1",
-  "date": "2026-11-17"
+  "reference_from": "The output of this test at 1 BLAS thread. Recorded anew from the model SIAM in QSZ (M6.8): the previous reference, from the script route of the template, coupled spin down to the bath with the coupling of spin up (gammaPolCh[1] for both spins in SIAM.m), so with Delta_up != Delta_dn it solved another model. The model route with Delta_dn = Delta_up and linear interpolation of Gamma reproduced it to 1.9e-8 in G; with the Delta of the test the difference was 3.8 in G.",
+  "measured_with": "NRG Ljubljana 692ec7d8 (donrolih/nrgljubljana), TRIQS 4.0.2, foss/2026.1",
+  "date": "2026-12-08"
 }

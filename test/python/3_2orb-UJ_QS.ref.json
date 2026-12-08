@@ -1,12 +1,12 @@
 {
   "precision": 1e-11,
-  "reason": "10 x the largest measured difference (1.6e-13, the run at 8 BLAS threads against the reference at 1), rounded up to a power of ten.",
+  "reason": "10 x the largest measured difference (1.3e-13, the run at 8 BLAS threads against the reference at 1), rounded up to a power of ten.",
   "measured": {
-    "spread_between_runs": 1.6e-13,
-    "vs_reference": 1.6e-13
+    "spread_between_runs": 1.2996753890969347e-13,
+    "vs_reference": 1.2996753890969347e-13
   },
   "method": "max |a.data - b.data| over all blocks and points (as h5diff), per Green's function; runs at 1 and 8 BLAS threads (OpenBLAS via FlexiBLAS)",
-  "reference_from": "The output of this test at 1 BLAS thread, processed in-process (NRG Ljubljana numerics: broadening, and Kramers-Kronig with the analytic kernel on Steffen interpolation). Replaces the reference from the process script, whose kk used QAG on Akima interpolation: the real parts and Sigma differ from it.",
-  "measured_with": "NRG Ljubljana c928cc55 (donrolih/nrgljubljana, template-operators), TRIQS 4.0.2, foss/2026.1",
-  "date": "2026-11-17"
+  "reference_from": "The output of this test at 1 BLAS thread. Recorded anew from the model 2orb-UJ in QS (M6.8): the previous reference, from the script route of the template, used xmax = Nmax/2 + 2 = 2.5 for this two-site chain, at which adapt/nrgchain cut the discretization (xi_0 = 0.4350544 instead of 0.4351064). The model route with those hoppings reproduced it to 1.6e-13 in G; with its own chain the difference was 8.6e-3 in G (linear interpolation), 1.1e-2 (Steffen).",
+  "measured_with": "NRG Ljubljana 692ec7d8 (donrolih/nrgljubljana), TRIQS 4.0.2, foss/2026.1",
+  "date": "2026-12-08"
 }
