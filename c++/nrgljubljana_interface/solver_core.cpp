@@ -319,6 +319,10 @@ namespace nrgljubljana_interface {
     r.mesh               = log_mesh;
     r.z                  = z;
     r.complete_z_average = complete_z_average(z, sp.Nz);
+    // What the causal projection of Γ changed, from Delta_w as the chains are discretized
+    auto const projection     = chain_gamma(Delta_w, blocks_, modes_, last_solve_params->Gamma_floor).projection;
+    r.Gamma_projected_points  = projection.projected_points;
+    r.Gamma_largest_violation = projection.largest_violation;
     return r;
   }
 

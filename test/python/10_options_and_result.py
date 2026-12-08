@@ -45,8 +45,9 @@ class test_options_and_result(unittest.TestCase):
         self.assertTrue(r.options.fdm)
         self.assertEqual(list(r.z), [0.5, 1.0])
         self.assertTrue(r.complete_z_average)
-        self.assertEqual(r.correlator_type["A_d-A_d"], "d")
-        self.assertIn("[correlators]", r.manifest)
+        G = r.correlator_table.correlators["G"]
+        self.assertEqual([(e.nrg_name, e.type) for e in G], [("A_d-A_d", "d")])
+        self.assertEqual(r.correlator_table.hartree[0].op, "SigmaHartree_d")
         self.assertEqual(len(r.twists), 2)
         for t in r.twists:
             self.assertEqual(set(t.spectra), {"A_d-A_d", "self_d-A_d", "A_d-self_d", "self_d-self_d", "n_d-n_d", "sigma_d-sigma_d"})

@@ -13,7 +13,7 @@ class test_Holstein(unittest.TestCase):
     def test_holstein_qs_solver(self):
         # Construct Parameters
         cp = {}
-        cp["model"] = "Holstein/Nph=10"
+        cp["model"] = "Holstein"
         cp["symtype"] = "QS"
         cp["mesh_max"] = 2.0
         cp["mesh_min"] = 1e-3
@@ -39,6 +39,7 @@ class test_Holstein(unittest.TestCase):
         mp["omega"] = 0.2
         mp["g1"] = 0.2
         mp["n1"] = 1.0
+        mp["Nph"] = 10
         sp["model_parameters"] = mp
 
         # Low-level NRG Parameters

@@ -13,7 +13,8 @@ from nrgljubljana_interface.dmft import BetheLattice, LinearMixer, Convergence, 
 
 U = 1.0
 
-SOLVE_KW = dict(T=1e-3, Lambda=4.0, Nz=2, Tmin=1e-4, keep=50, keepenergy=6.0, model_parameters={"U1": U})
+# eps1 = 0: the loop sets the level through h_loc (the on-site energy minus μ)
+SOLVE_KW = dict(T=1e-3, Lambda=4.0, Nz=2, Tmin=1e-4, keep=50, keepenergy=6.0, model_parameters={"U1": U, "eps1": 0})
 
 
 class test_dmft_loop(unittest.TestCase):
@@ -62,10 +63,10 @@ class test_dmft_loop(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "the mixer"):
             other.resume("run_resumed")
 
-    def test_levels_are_set_by_the_loop(self):
+    def test_h_loc_is_set_by_the_loop(self):
         S = Solver(model="SIAM", symtype="QS", mesh_max=4.0, mesh_min=1e-3, mesh_ratio=1.1)
-        kw = dict(SOLVE_KW, model_parameters={"U1": U, "eps1": -U / 2})
-        with self.assertRaisesRegex(Exception, "the model parameter eps1 is an impurity level"):
+        kw = dict(SOLVE_KW, h_loc={"imp": np.array([[-U / 2]], dtype=complex)})
+        with self.assertRaisesRegex(Exception, "h_loc is set by the loop"):
             DMFTLoop(S, BetheLattice(1.0), LinearMixer(0.5), Convergence(), **kw)
 
 

@@ -26,7 +26,7 @@ class test_dmft_hubbard_short(unittest.TestCase):
         S.set_nrg_params(bins=50)
         loop = DMFTLoop(S, BetheLattice(1.0), LinearMixer(0.5), Convergence(eps=1e-6, min_iter=5),
                         mu_control=MuControl(goal=goal, maxdx=0.05, weight_tol=1e-3), run_dir=run_dir,
-                        T=T, Lambda=4.0, Nz=2, Tmin=1e-3, keep=100, keepenergy=6.0, model_parameters={"U1": U})
+                        T=T, Lambda=4.0, Nz=2, Tmin=1e-3, keep=100, keepenergy=6.0, model_parameters={"U1": U, "eps1": 0})
         steps = []
         loop.set_callback(lambda step: steps.append(step))
         loop.initialize(U / 2 - 1e-4j, U / 2)  # half filling

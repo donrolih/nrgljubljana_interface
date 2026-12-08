@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
-# The steps of a solve as separate calls (in-process templates): discretize, solve_chain and process compose to
-# solve(); chains and twist results through HDF5; a freely chosen z; a script template refuses them.
+# The steps of a solve as separate calls: discretize, solve_chain and process compose to solve(), in QS and in QSZ;
+# chains and twist results through HDF5; a freely chosen z.
 
 import unittest
 
@@ -32,17 +32,25 @@ class test_separate_calls(unittest.TestCase):
     def assert_same(self, a, b):
         (ga, ea), (gb, eb) = a, b
         for g in GFS:
-            self.assertEqual(float(np.max(np.abs(ga[g]['imp'].data - gb[g]['imp'].data))), 0.0, g)
+            for (name, a), (_, b) in zip(ga[g], gb[g]):
+                self.assertEqual(float(np.max(np.abs(a.data - b.data))), 0.0, g + " " + name)
         self.assertEqual(ea, eb)
 
     def test_composition(self):
-        S = solver()
+        self.composition(solver(), KW)
+
+    def test_composition_qsz(self):
+        S = solver("QSZ")
+        S.Delta_w['dn'] << 0.05 * SemiCircular(1.0)
+        self.composition(S, dict(KW, model_parameters={"U1": 0.5, "eps1": -0.24, "B1": -0.05}))
+
+    def composition(self, S, KW):
         S.solve(**KW)
         solved = containers(S)
         solved_result = S.last_result()
 
         chains = S.discretize(**KW)
-        self.assertEqual([c.z for c in chains], [0.5, 1.0])
+        self.assertEqual([c.chain.z for c in chains], [0.5, 1.0])
         results = [S.solve_chain(c, **KW) for c in chains]
         r = S.process(results, **KW)
         self.assert_same(containers(S), solved)
@@ -53,7 +61,7 @@ class test_separate_calls(unittest.TestCase):
             self.assertEqual(a.param, b.param)
 
         # a chain and a twist result through HDF5, as from another process
-        name = "16_separate_calls_np%d.h5" % mpi.size
+        name = "16_separate_calls_%s_np%d.h5" % (S.constr_params.symtype, mpi.size)
         if mpi.is_master_node():
             with HDFArchive(name, "w") as ar:
                 ar["chain"] = chains[1]
@@ -61,8 +69,9 @@ class test_separate_calls(unittest.TestCase):
         mpi.barrier()
         with HDFArchive(name, "r") as ar:
             chain, twist = ar["chain"], ar["twist"]
-        self.assertEqual(chain.z, chains[1].z)
-        self.assertEqual(list(chain.channels[0].xi), list(chains[1].channels[0].xi))
+        self.assertEqual(chain.chain.z, chains[1].chain.z)
+        for a, b in zip(chain.chain.T, chains[1].chain.T):
+            np.testing.assert_array_equal(a, b)
         S.process([results[0], twist], **KW)
         self.assert_same(containers(S), solved)
 
@@ -70,18 +79,13 @@ class test_separate_calls(unittest.TestCase):
         S = solver()
         chains = S.discretize(z=[0.37], **KW)
         self.assertEqual(len(chains), 1)
-        self.assertAlmostEqual(chains[0].z, 0.37, places=15)
+        self.assertAlmostEqual(chains[0].chain.z, 0.37, places=15)
         twist = S.solve_chain(chains[0], z=[0.37], **KW)
         r = S.process([twist], z=[0.37], **KW)
         self.assertFalse(r.complete_z_average)
         composed = containers(S)
         S.solve(z=[0.37], **KW)
         self.assert_same(containers(S), composed)
-
-    def test_script_template_refuses(self):
-        S = solver("QSZ")
-        with self.assertRaisesRegex(RuntimeError, "pipeline=library"):
-            S.discretize(**dict(KW, model_parameters={"U1": 0.5, "eps1": -0.24, "B1": 0.0}))
 
 
 if __name__ == '__main__':

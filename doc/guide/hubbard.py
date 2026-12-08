@@ -23,11 +23,12 @@ mixer = LinearMixer(alpha=0.5)
 mu_control = MuControl(goal=goal, maxdx=0.05, under=1.0)
 convergence = Convergence(eps=1e-6, window=3, min_iter=10, max_iter=50)
 
-# The loop; the keyword arguments are those of Solver.solve, without the impurity level eps1, which the loop sets
+# The loop; the keyword arguments are those of Solver.solve. The loop sets the impurity level through h_loc (the
+# on-site energy minus mu), so the model's own level eps1 is 0
 loop = DMFTLoop(S, lattice, mixer, convergence, mu_control=mu_control,
                 Gamma_floor=1e-6, Sigma_floor=1e-12, run_dir="run",
                 T=T, Lambda=2.0, Nz=4, Tmin=-1, keep=20000, keepmin=500, keepenergy=10.0, bandrescale=10.0,
-                model_parameters={"U1": U})
+                model_parameters={"U1": U, "eps1": 0})
 
 # Start from the Hartree self-energy, or continue an interrupted run
 if os.path.exists("run/checkpoint.h5"):
