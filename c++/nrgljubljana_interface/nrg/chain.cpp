@@ -43,6 +43,18 @@ namespace nrgljubljana_interface::nrg {
       return result;
     }
 
+    NRG::Workflow::ChainMatrix convert(matrix_t const &m, bool complex) {
+      NRG::Workflow::ChainMatrix result;
+      result.rows = unsigned(m.extent(0));
+      result.cols = unsigned(m.extent(1));
+      for (long i = 0; i < m.extent(0); ++i)
+        for (long j = 0; j < m.extent(1); ++j) {
+          result.real.push_back(m(i, j).real());
+          if (complex) result.imaginary.push_back(m(i, j).imag());
+        }
+      return result;
+    }
+
     void write_matrices(h5::group g, std::string const &name, std::vector<matrix_t> const &v) {
       auto grp = g.create_group(name);
       for (std::size_t k = 0; k < v.size(); ++k) h5::write(grp, std::to_string(k), v[k]);
@@ -141,6 +153,34 @@ namespace nrgljubljana_interface::nrg {
     std::vector<wilson_chain_t> result;
     for (auto const &c : chains) result.push_back(convert(c, complex));
     return result;
+  }
+
+  void write_chain_file(wilson_chain_t const &chain, std::string const &path) {
+    NRG::Workflow::WilsonChain c;
+    c.z           = chain.z;
+    c.Lambda      = chain.Lambda;
+    c.bandrescale = chain.bandrescale;
+    c.channels    = unsigned(chain.modes);
+    c.nmax        = unsigned(chain.nmax);
+    c.gauge       = chain.gauge;
+    c.V           = convert(chain.V, chain.complex);
+    for (auto const &m : chain.E) c.E.push_back(convert(m, chain.complex));
+    for (auto const &m : chain.T) c.T.push_back(convert(m, chain.complex));
+    for (auto const &b : chain.blocks) c.blocks.emplace_back(b.begin(), b.end());
+    try {
+      NRG::Workflow::write_chain_file(c, path);
+    } catch (std::exception const &e) { throw std::runtime_error(e.what()); }
+  }
+
+  void generate_seed(std::string const &directory, std::string const &diagnostic_file) {
+    NRG::Workflow::SeedOptions options;
+    options.calculation_directory = directory;
+    try {
+      if (diagnostic_file.empty())
+        NRG::Workflow::generate_seed(options);
+      else
+        NRG::Workflow::generate_seed(options, diagnostic_file);
+    } catch (std::exception const &e) { throw std::runtime_error(e.what()); }
   }
 
   void solve(std::string const &directory, std::string const &scratch_directory, std::string const &diagnostic_file) {

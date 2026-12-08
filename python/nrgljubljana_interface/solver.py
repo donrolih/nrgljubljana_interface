@@ -30,6 +30,8 @@ solve, and low-level NRG parameters as keyword arguments and importing
 from .solver_core import SolverCore, ConstrParamsT, SolveParamsT, NrgParamsT, OptionsT, BroadeningParamsT
 from .solver_core import broaden as _broaden
 
+import numpy as np
+
 from triqs.gfs import *
 from triqs.utility import mpi
 
@@ -63,6 +65,8 @@ def broaden(result, correlator, mesh=None, **params_kw):
 def _solve_arguments(args, params_kw):
     """The solve parameters and the options from the arguments of solve(): objects, or keyword arguments"""
     options_kw = {k: params_kw.pop(k) for k in OPTIONS_FIELDS if k in params_kw}
+    if 'h_loc' in params_kw:
+        params_kw['h_loc'] = {b: np.array(np.atleast_2d(m), dtype=complex) for b, m in params_kw['h_loc'].items()}
     sp = args[0] if args else SolveParamsT(**params_kw)
     options = args[1] if len(args) > 1 else OptionsT(**options_kw)
     return sp, options
@@ -130,7 +134,7 @@ class Solver(SolverCore):
         args : SolveParamsT, optional
             A solve-parameter object (e.g. a stored ``last_solve_params``), optionally followed by an OptionsT.
         params_kw : dict {'param':value}
-            Solve parameters (Lambda, Nz, T, model_parameters, ...; see SolveParamsT) and solve options (fdm,
+            Solve parameters (Lambda, Nz, T, model_parameters, h_loc, ...; see SolveParamsT) and solve options (fdm,
             correlators, broaden, keep_bins, energies, z, keep_workdir; see OptionsT).
         """
         sp, options = _solve_arguments(args, params_kw)
@@ -146,6 +150,17 @@ class Solver(SolverCore):
         """
         sp, options = _solve_arguments(args, params_kw)
         return SolverCore.discretize(self, sp, options)
+
+    def solve_chain(self, chain, *args, **params_kw):
+        """
+        Solve one chain (a TwistChainT of discretize) on the calling rank; its raw results as a TwistResultT.
+
+        Takes the arguments of solve() after the chain. h_loc maps block names to matrices (or numbers, for blocks of
+        size 1), the one-body term added to the model. The twist results of several chains, also solved in other
+        processes and stored with HDFArchive, are combined by process.
+        """
+        sp, options = _solve_arguments(args, params_kw)
+        return SolverCore.solve_chain(self, chain, sp, options)
 
     def process(self, results, *args, **params_kw):
         """

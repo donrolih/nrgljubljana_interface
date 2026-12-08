@@ -6,6 +6,7 @@
 #include "../params.hpp"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,13 +18,23 @@ namespace nrgljubljana_interface {
     bool operator==(param_lists_t const &) const = default;
   };
 
-  /// The parameter file ([extra] model parameters and [param]) for the given parameters
-  std::string render_param_file(constr_params_t const &cp, solve_params_t const &sp, nrg_params_t const &np, param_lists_t const &lists);
+  /// The seed from chain.dat and model.m (the route of every solve): whether the run is complex
+  struct chain_file_route_t {
+    bool complex = false;
+  };
+
+  /**
+   * The parameter file ([extra] model parameters and [param]) for the given parameters. With a chain_file route:
+   * model=model.m, tri=none, chain_file=chain.dat, and for a complex run options=COMPLEX and reim=true.
+   */
+  std::string render_param_file(constr_params_t const &cp, solve_params_t const &sp, nrg_params_t const &np, param_lists_t const &lists,
+                                std::optional<chain_file_route_t> const &route = {});
 
   /**
    * Set the parameters the options decide, and return the operator and spectrum lists.
    *
-   * ops: the operators of the table. Spectrum lists (specs, specd, spect, specq, specot): the NRG correlators of the
+   * ops: the expectation values of the table, the operators of the selected correlators, and the Hartree singlets
+   * when G, F_l, F_r and I are all selected. Spectrum lists (specs, specd, spect, specq, specot): the NRG correlators of the
    * selected correlators, by type; savebins on if any are selected. fdm=false: fdm, fdmexpv, dmnrg and cfs off. fdm=true: fdm and fdmexpv
    * on. energies > 0: dumpannotated=energies; otherwise dumpannotated is left as is.
    */

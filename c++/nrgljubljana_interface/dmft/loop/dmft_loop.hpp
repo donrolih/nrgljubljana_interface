@@ -23,7 +23,7 @@ namespace nrgljubljana_interface::dmft {
 
   /// Parameters of the loop
   struct loop_params_t {
-    /// Solve parameters (T, Λ, Nz, the model parameters except the impurity levels)
+    /// Solve parameters (T, Λ, Nz, the model parameters); without h_loc, which the loop sets
     solve_params_t solve_params = {};
     /// What each solve computes; must give G, F_l, F_r and I broadened, for the full set of z
     options_t options = {};
@@ -62,16 +62,15 @@ namespace nrgljubljana_interface::dmft {
   void h5_read(h5::group g, std::string const &name, step_result_t &r);
 
   /**
-   * The DMFT loop. One step: the impurity levels ⟨h⟩_ii − μ in the model parameters of the levels; the solve with Δ; Σ
+   * The DMFT loop. One step: h_loc = ⟨h⟩ − μ in every block; the solve with Δ; Σ
    * made causal; G_loc at μ; μ_next from the μ control; (G_loc, Δ_out) at μ_next; the convergence status with
    * G_imp = impurity_gf(Δ, Σ, −μ); Γ and Γ_out mixed and the next Δ from hybridization_from_Gamma. Rank 0 broadcasts
    * Δ_mix, μ_next and the status. When the mixer moves μ, the μ control only measures the filling at μ (status
    * "mixer"), Δ_out is taken at μ, and μ_next comes from the mixer.
    *
    * Without a μ control μ stays fixed and the filling is still measured. Construction throws std::invalid_argument
-   * for options that do not give G, F_l, F_r and I broadened for the full set of z, a model without G, F_l, F_r and I, without a
-   * level for every diagonal element, or with correlators of another structure than its blocks, a level also given as a model parameter, a
-   * lattice that cannot give the on-site energy of the structure, and a mixer that moves μ without a μ control with
+   * for options that do not give G, F_l, F_r and I broadened for the full set of z, a model without G, F_l, F_r and I, or with
+   * correlators of another structure than its blocks, solve parameters with h_loc, a lattice that cannot give the on-site energy of the structure, and a mixer that moves μ without a μ control with
    * a goal.
    */
   class dmft_loop {
@@ -140,7 +139,7 @@ namespace nrgljubljana_interface::dmft {
     std::optional<step_result_t> last_;
 
     void setup();
-    [[nodiscard]] solve_params_t with_levels(double mu) const;
+    [[nodiscard]] solve_params_t with_h_loc(double mu) const;
     void write_statistics(step_result_t const &r) const;
     void write_checkpoint(step_result_t const &r, result_t const &result, g_w_t const &Delta_mix, g_w_t const &Sigma, g_w_t const &G_loc,
                           g_w_t const &G_imp) const;

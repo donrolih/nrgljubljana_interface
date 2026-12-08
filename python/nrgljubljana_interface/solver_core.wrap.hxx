@@ -12,8 +12,6 @@ template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::models::chai
 template <> inline constexpr auto c2py::tp_name<nrgljubljana_interface::models::chain_mode_t> = "nrgljubljana_interface.solver_core.ChainModeT";
 template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::nrg::wilson_chain_t>      = true;
 template <> inline constexpr auto c2py::tp_name<nrgljubljana_interface::nrg::wilson_chain_t>  = "nrgljubljana_interface.solver_core.WilsonChainT";
-template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::twist_chain_t>            = true;
-template <> inline constexpr auto c2py::tp_name<nrgljubljana_interface::twist_chain_t>        = "nrgljubljana_interface.solver_core.TwistChainT";
 template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::block_element_t>          = true;
 template <> inline constexpr auto c2py::tp_name<nrgljubljana_interface::block_element_t>      = "nrgljubljana_interface.solver_core.BlockElementT";
 template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::correlator_entry_t>       = true;
@@ -22,6 +20,8 @@ template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::hartree_term
 template <> inline constexpr auto c2py::tp_name<nrgljubljana_interface::hartree_term_t>       = "nrgljubljana_interface.solver_core.HartreeTermT";
 template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::correlator_table_t>       = true;
 template <> inline constexpr auto c2py::tp_name<nrgljubljana_interface::correlator_table_t>   = "nrgljubljana_interface.solver_core.CorrelatorTableT";
+template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::twist_chain_t>            = true;
+template <> inline constexpr auto c2py::tp_name<nrgljubljana_interface::twist_chain_t>        = "nrgljubljana_interface.solver_core.TwistChainT";
 template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::options_t>                = true;
 template <> inline constexpr auto c2py::tp_name<nrgljubljana_interface::options_t>            = "nrgljubljana_interface.solver_core.OptionsT";
 template <> constexpr bool c2py::is_wrapped<nrgljubljana_interface::nrg::step_table_t>        = true;

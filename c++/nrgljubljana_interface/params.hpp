@@ -22,6 +22,7 @@
 #pragma once
 #include "./types.hpp"
 
+#include <complex>
 #include <map>
 #include <string>
 
@@ -101,6 +102,10 @@ namespace nrgljubljana_interface {
 
     /// Model parameters (name to value map, e.g. U1, eps1).
     std::map<std::string, double> model_parameters;
+
+    /// A local one-body term added to the model's Hamiltonian: block name to a Hermitian matrix of the block's size
+    /// (levels, hopping between orbitals); a block not given is zero. The DMFT loop sets it to the on-site energy minus μ.
+    std::map<std::string, nda::matrix<std::complex<double>>> h_loc;
 
     bool operator==(solve_params_t const &) const = default;
 

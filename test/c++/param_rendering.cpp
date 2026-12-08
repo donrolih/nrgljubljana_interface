@@ -6,6 +6,7 @@
 #include <nrgljubljana_interface/solver/param_file.hpp>
 
 #include <iterator>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -24,7 +25,7 @@ namespace {
   // The correlators of the SIAM in QS
   correlator_table_t siam_qs() {
     return {{{"imp", 1}},
-            {"n_d", "n_d^2", "hop0", "A_d", "self_d", "sigma_d", "SigmaHartree"},
+            {"n_d", "n_d^2", "hop0"},
             {{"G", {entry("imp", "A_d", "A_d", "", "d")}},
              {"F_l", {entry("imp", "self_d", "A_d", "", "d")}},
              {"F_r", {entry("imp", "A_d", "self_d", "", "d")}},
@@ -37,7 +38,7 @@ namespace {
   // The correlators of the SIAM in QSZ: the doublet spectra per spin
   correlator_table_t siam_qsz() {
     return {{{"up", 1}, {"dn", 1}},
-            {"n_d", "A_d", "self_d", "SZd", "SigmaHartree-u", "SigmaHartree-d"},
+            {"n_d", "SZd"},
             {{"G", {entry("dn", "A_d", "A_d", "d", "d"), entry("up", "A_d", "A_d", "u", "d")}},
              {"chi_NN", {entry("imp", "n_d", "n_d", "", "s")}},
              {"chi_SS", {entry("imp", "SZd", "SZd", "", "s")}}},
@@ -56,12 +57,12 @@ namespace {
     nrg::parameter_sections_t file; // the rendered parameter file, parsed
   };
 
-  rendered_t render(correlator_table_t const &t, options_t const &r, nrg_params_t np = {}) {
+  rendered_t render(correlator_table_t const &t, options_t const &r, nrg_params_t np = {}, std::optional<chain_file_route_t> route = {}) {
     constr_params_t cp;
     solve_params_t sp;
     sp.model_parameters = {{"U1", 0.5}, {"eps1", -0.25}};
     auto const lists    = apply_options(r, t, np);
-    return {cp, np, nrg::read_parameter_sections(render_param_file(cp, sp, np, lists), "param")};
+    return {cp, np, nrg::read_parameter_sections(render_param_file(cp, sp, np, lists, route), "param")};
   }
 
 } // namespace
@@ -111,6 +112,8 @@ TEST(ParamRendering, SubsetOfCorrelators) {
   EXPECT_EQ(p.at("specs"), "n_d-n_d");
   EXPECT_EQ(p.at("spect"), "");
   EXPECT_EQ(p.at("savebins"), "true");
+  // The operators of G and the expectation values; no Hartree singlet without Σ
+  EXPECT_EQ(names(p.at("ops")), names("n_d n_d^2 hop0 A_d"));
 }
 
 TEST(ParamRendering, FdmWithoutCorrelators) {
@@ -124,6 +127,25 @@ TEST(ParamRendering, FdmWithoutCorrelators) {
   EXPECT_EQ(p.at("fdmexpv"), "true");
   EXPECT_EQ(p.at("savebins"), "false");
   EXPECT_EQ(p.at("specd"), "");
+  EXPECT_EQ(names(p.at("ops")), names("n_d n_d^2 hop0"));
+}
+
+TEST(ParamRendering, ChainFileRoute) {
+  auto const t     = siam_qs();
+  auto const plain = render(t, {}).file.at("param");
+  EXPECT_FALSE(plain.contains("chain_file"));
+  EXPECT_FALSE(plain.contains("options"));
+
+  auto const real = render(t, {}, {}, chain_file_route_t{}).file.at("param");
+  EXPECT_EQ(real.at("model"), "model.m");
+  EXPECT_EQ(real.at("tri"), "none");
+  EXPECT_EQ(real.at("chain_file"), "chain.dat");
+  EXPECT_FALSE(real.contains("options"));
+  EXPECT_EQ(real.at("reim"), "false");
+
+  auto const complex = render(t, {}, {}, chain_file_route_t{.complex = true}).file.at("param");
+  EXPECT_EQ(complex.at("options"), "COMPLEX");
+  EXPECT_EQ(complex.at("reim"), "true");
 }
 
 TEST(ParamRendering, EnergiesZeroKeepsLowLevelValue) {

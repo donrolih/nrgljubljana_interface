@@ -19,7 +19,8 @@ namespace nrgljubljana_interface {
 
   } // namespace
 
-  std::string render_param_file(constr_params_t const &cp, solve_params_t const &sp, nrg_params_t const &np, param_lists_t const &lists) {
+  std::string render_param_file(constr_params_t const &cp, solve_params_t const &sp, nrg_params_t const &np, param_lists_t const &lists,
+                                std::optional<chain_file_route_t> const &route) {
     std::ostringstream F;
     F << std::boolalpha; // important: we want to output true/false strings
     F << std::setprecision(std::numeric_limits<double>::max_digits10); // number of decimal digits necessary to differentiate all values of this type
@@ -27,7 +28,7 @@ namespace nrgljubljana_interface {
     for (const auto &i : sp.model_parameters) F << i.first << "=" << i.second << std::endl;
     F << "[param]" << std::endl;
     F << "bandrescale=" << sp.bandrescale << std::endl; // !
-    F << "model=" << cp.model << std::endl;
+    F << "model=" << (route ? std::string("model.m") : cp.model) << std::endl;
     F << "symtype=" << cp.symtype << std::endl;
     F << "Lambda=" << sp.Lambda << std::endl;
     F << "xmax=" << np.xmax << std::endl;
@@ -59,7 +60,11 @@ namespace nrgljubljana_interface {
     F << "discretization=" << np.discretization << std::endl;
     F << "z=" << np.z << std::endl;
     F << "Nz=" << sp.Nz << std::endl; // !
-    F << "tri=" << np.tri << std::endl;
+    F << "tri=" << (route ? std::string("none") : np.tri) << std::endl;
+    if (route) {
+      F << "chain_file=chain.dat" << std::endl;
+      if (route->complex) F << "options=COMPLEX" << std::endl;
+    }
     F << "preccpp=" << np.preccpp << std::endl;
     F << "diag=" << np.diag << std::endl;
     F << "diagratio=" << np.diagratio << std::endl;
@@ -91,7 +96,7 @@ namespace nrgljubljana_interface {
     F << "substeps=" << np.substeps << std::endl;
     F << "strategy=" << np.strategy << std::endl;
     F << "Ninit=" << np.Ninit << std::endl;
-    F << "reim=" << np.reim << std::endl;
+    F << "reim=" << (np.reim or (route and route->complex)) << std::endl;
     F << "dumpannotated=" << np.dumpannotated << std::endl;
     F << "dumpabs=" << np.dumpabs << std::endl;
     F << "dumpscaled=" << np.dumpscaled << std::endl;
@@ -148,7 +153,20 @@ namespace nrgljubljana_interface {
         auto &list = lists[entry.type];
         if (std::find(list.begin(), list.end(), entry.nrg_name) == list.end()) list.push_back(entry.nrg_name);
       }
-    param_lists_t result{join(t.ops), join(lists["s"]), join(lists["d"]), join(lists["t"]), join(lists["q"]), join(lists["o"])};
+    auto ops       = t.ops;
+    auto const add = [&](std::string const &op) {
+      if (not op.empty() and std::find(ops.begin(), ops.end(), op) == ops.end()) ops.push_back(op);
+    };
+    for (auto const &name : names)
+      for (auto const &entry : t.correlators.at(name)) {
+        add(entry.op1);
+        add(entry.op2);
+      }
+    bool const self_energy = std::all_of(std::begin(gf_correlators), std::end(gf_correlators),
+                                         [&](char const *c) { return std::find(names.begin(), names.end(), c) != names.end(); });
+    if (self_energy)
+      for (auto const &h : t.hartree) add(h.op);
+    param_lists_t result{join(ops), join(lists["s"]), join(lists["d"]), join(lists["t"]), join(lists["q"]), join(lists["o"])};
 
     np.savebins = not names.empty();
     if (r.fdm) {

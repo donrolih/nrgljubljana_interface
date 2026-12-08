@@ -108,7 +108,7 @@ TEST(Models, ShippedModels) {
   EXPECT_TRUE(siam.model_file.ends_with("/SIAM/model.m"));
   EXPECT_NE(siam.model_text.find("Hint = U1 hubbard[d[]];"), std::string::npos);
   EXPECT_FALSE(siam.operators_text);
-  EXPECT_TRUE(find_model("SIAM", "QSZ", "").model_file.ends_with("/SIAM/model.m"));
+  EXPECT_TRUE(find_model("SIAM", "QSZ", "").model_file.ends_with("/SIAM/QSZ/model.m"));
   EXPECT_TRUE(find_model("SIAM", "ISO", "").model_file.ends_with("/SIAM/ISO/model.m"));
   EXPECT_NE(find_model("2orb-UJ", "QS", "").model_text.find("impuritybasis = {d[1], d[2]};"), std::string::npos);
   EXPECT_NE(find_model("Holstein", "QS", "").model_text.find("phononnumber[Nph]"), std::string::npos);

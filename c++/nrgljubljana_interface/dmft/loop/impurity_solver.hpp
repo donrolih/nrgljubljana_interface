@@ -25,8 +25,6 @@ namespace nrgljubljana_interface::dmft {
     models::block_structure_t blocks;
     /// The correlators a solve can give
     correlator_table_t correlators;
-    /// The model parameter that holds each impurity level (a diagonal element of a block)
-    std::map<block_element_t, std::string> levels;
     /// The model as stored in a checkpoint, to recognize it on resume: its texts, the symmetry type and the blocks
     std::string text;
   };

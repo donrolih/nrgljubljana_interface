@@ -2039,7 +2039,7 @@ PyMethodDef c2py::tp_methods<_c2py_cls_23>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_82 = R"DOC(Solve parameters (T, Λ, Nz, the model parameters except the impurity levels))DOC";
+constexpr auto _c2py_doc_member_82 = R"DOC(Solve parameters (T, Λ, Nz, the model parameters); without h_loc, which the loop sets)DOC";
 constexpr auto _c2py_doc_member_83 = R"DOC(What each solve computes; must give G, F_l, F_r and I broadened, for the full set of z)DOC";
 constexpr auto _c2py_doc_member_84 = R"DOC(Floors of the spectral parts of Δ and Σ)DOC";
 constexpr auto _c2py_doc_member_85 = R"DOC(Floors of the spectral parts of Δ and Σ)DOC";

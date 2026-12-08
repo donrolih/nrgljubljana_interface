@@ -51,13 +51,8 @@ namespace nrgljubljana_interface::dmft {
       if (not m.correlators.has_self_energy()) throw std::invalid_argument(pre + "the model does not give G, F_l, F_r and I");
       if (m.correlators.gf != models::gf_struct(m.blocks))
         throw std::invalid_argument(pre + "the correlators of the model and its blocks have different block structures");
-      for (auto const &[block, n] : m.correlators.gf)
-        for (long i = 0; i < n; ++i)
-          if (not m.levels.contains(block_element_t{block, i, i}))
-            throw std::invalid_argument(pre + "the model has no level for " + block + "[" + std::to_string(i) + "," + std::to_string(i) + "]");
-      for (auto const &[element, name] : m.levels)
-        if (sp.model_parameters.contains(name))
-          throw std::invalid_argument(pre + "the model parameter " + name + " is an impurity level, set by the loop from the on-site energy and μ");
+      if (not sp.h_loc.empty())
+        throw std::invalid_argument(pre + "h_loc is set by the loop to the on-site energy minus μ; leave it out of the solve parameters");
     }
 
     void write_reports(h5::group g, step_result_t const &r) {
@@ -157,20 +152,13 @@ namespace nrgljubljana_interface::dmft {
     return *Delta_;
   }
 
-  solve_params_t dmft_loop::with_levels(double mu) const {
+  solve_params_t dmft_loop::with_h_loc(double mu) const {
     auto const &m = solver_.model();
     auto sp       = params_.solve_params;
-    std::map<std::string, double> set;
-    for (auto const &[e, name] : m.levels) {
-      long const b       = block_index(m.correlators.gf, e.block);
-      double const value = onsite_[b](e.i, e.i).real() - mu;
-      if (auto const it = set.find(name); it != set.end()) {
-        if (std::abs(it->second - value) > 1e-12 * std::max(1.0, std::abs(value)))
-          throw std::invalid_argument("dmft_loop: the levels mapped to " + name + " differ: " + number(it->second) + " and " + number(value));
-        continue;
-      }
-      set[name]                  = value;
-      sp.model_parameters[name] = value;
+    for (long b = 0; b < long(m.blocks.size()); ++b) {
+      auto h = onsite_[b];
+      for (long i = 0; i < h.extent(0); ++i) h(i, i) -= mu;
+      sp.h_loc[m.blocks[b].name] = h;
     }
     return sp;
   }
@@ -311,8 +299,8 @@ namespace nrgljubljana_interface::dmft {
     r.iteration = n;
     r.mu        = mu_;
 
-    // 1–3: the levels, the solve, a causal Σ
-    auto const &result = solver_.solve(*Delta_, with_levels(mu_), params_.options);
+    // 1–3: h_loc, the solve, a causal Σ
+    auto const &result = solver_.solve(*Delta_, with_h_loc(mu_), params_.options);
     auto const found   = result.processed.find("Sigma");
     if (found == result.processed.end()) throw std::runtime_error("dmft_loop: the solve gave no Σ");
     r.expv                 = result.expv;

@@ -26,6 +26,7 @@
 #include "./models/model.hpp"
 #include "./nrg/chain.hpp"
 #include "./nrg/describe.hpp"
+#include "./solver/calculation.hpp"
 #include "./solver/chains.hpp"
 #include "./solver/correlators.hpp"
 #include "./solver/options.hpp"
@@ -154,6 +155,23 @@ namespace nrgljubljana_interface {
     std::vector<twist_chain_t> discretize(solve_params_t const &solve_params, options_t const &options = {});
 
     /**
+     * @brief Solve the chain of one twist on the calling rank.
+     *
+     * @details In a new temporary directory: model.m (the model, Hloc from solve_params.h_loc, H assembled),
+     * modeloperators.m, param and chain.dat; then the seed, NRG Ljubljana and the raw results. The parameters and
+     * options are those of solve(); the chain is one of discretize() of this solver. No MPI calls.
+     *
+     * @param chain The chain of the twist, with its modes.
+     * @param solve_params Parameters of the solve; Lambda and bandrescale must be those of the chain.
+     * @param options Options of the solve.
+     * @return The raw results of the twist.
+     */
+    twist_result_t solve_chain(twist_chain_t const &chain, solve_params_t const &solve_params, options_t const &options = {});
+
+    /// The files solve_chain writes for the chain, without writing them
+    C2PY_IGNORE calculation_files_t calculation(twist_chain_t const &chain, solve_params_t const &solve_params, options_t const &options = {});
+
+    /**
      * @brief Process twist results into a result, as solve() does, and fill the result containers.
      *
      * @details The twists are those of the results, in their order; the parameters and options decide the
@@ -243,6 +261,9 @@ namespace nrgljubljana_interface {
 
     // The chains of the twists z on the calling rank, from Delta_w; the log to log_file if not empty
     std::vector<twist_chain_t> chains(std::vector<double> const &z, std::string const &log_file);
+
+    // The files of the twist of the chain, for the prepared solve parameters and options
+    calculation_files_t twist_files(twist_chain_t const &chain);
 
    public:
     /// Parameters used for the solver construction.

@@ -41,6 +41,7 @@
 #include <nda/mpi.hpp>
 
 #include "openmp.hpp"
+#include "solver/collect.hpp"
 #include "solver/param_file.hpp"
 #include "nrg/parameter_file.hpp"
 #include "nrg/revision.hpp"
@@ -211,8 +212,9 @@ namespace nrgljubljana_interface {
     gf_struct    = models::gf_struct(blocks_);
     Delta_struct = gf_struct;
     chi_struct   = {{"imp", long(description_.impurity_orbitals.size())}};
-    correlator_table_    = {};
-    correlator_table_.gf = gf_struct;
+    try {
+      correlator_table_ = model_correlator_table(blocks_, description_.impurity_orbitals, constr_params.symtype, model_files_.operators_text);
+    } catch (std::invalid_argument const &e) { TRIQS_RUNTIME_ERROR << e.what(); }
 
     // Create the hybridization function on a logarithmic mesh
     log_mesh = refreq_log{constr_params.mesh_min, constr_params.mesh_max, constr_params.mesh_ratio};
@@ -419,6 +421,69 @@ namespace nrgljubljana_interface {
     on_rank_0(comm, [&] { result = chains(z, ""); });
     broadcast_chains(result, comm);
     return result;
+  }
+
+  calculation_files_t solver_core::twist_files(twist_chain_t const &t) {
+    solve_params_t const &sp = *last_solve_params;
+    auto const &c            = t.chain;
+    if (t.modes != modes_) throw std::invalid_argument("the chain's modes are not those of the solver's model");
+    if (std::abs(c.Lambda - sp.Lambda) > 1e-12 * sp.Lambda)
+      throw std::invalid_argument("the chain was discretized with Lambda=" + number(c.Lambda) + ", the solve has Lambda=" + number(sp.Lambda));
+    if (std::abs(c.bandrescale - sp.bandrescale) > 1e-12 * std::abs(sp.bandrescale))
+      throw std::invalid_argument("the chain was discretized with bandrescale=" + number(c.bandrescale) + ", the solve has bandrescale="
+                                  + number(sp.bandrescale));
+    check_model_files(model_files_, sp.model_parameters);
+    auto const h_loc = checked_h_loc(sp.h_loc, blocks_, constr_params.symtype);
+    // The twist's own length; the chain may be longer (discretize gives every twist the longest)
+    unsigned nmax = 0;
+    (void)chain_param(c.z, nmax);
+    if (long(nmax) > c.nmax)
+      throw std::invalid_argument("the chain has sites 0.." + std::to_string(c.nmax) + ", the twist z=" + number(c.z) + " needs 0.." + std::to_string(nmax));
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    auto const lists = apply_options(options, correlator_table_, nrg_params);
+    nrg_params.z     = c.z;
+    set_params();
+    nrg_params.Nmax  = int(nmax);
+    auto const param = render_param_file(constr_params, sp, nrg_params, lists, chain_file_route_t{c.complex or is_complex(h_loc)});
+    return calculation_files(model_files_, blocks_, description_.impurity_orbitals, constr_params.symtype, h_loc, param);
+  }
+
+  calculation_files_t solver_core::calculation(twist_chain_t const &chain, solve_params_t const &sp, options_t const &opts) {
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    prepare(sp, opts);
+    calculation_files_t files;
+    try {
+      files = twist_files(chain);
+    } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << e.what(); }
+    return files;
+  }
+
+  twist_result_t solver_core::solve_chain(twist_chain_t const &chain, solve_params_t const &sp, options_t const &opts) {
+    namespace fs = std::filesystem;
+    restore_nrg_params_t const restore{nrg_params, nrg_params};
+    prepare(sp, opts);
+    calculation_files_t files;
+    try {
+      files = twist_files(chain);
+    } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << "solve_chain: " << e.what(); }
+    auto const dir = fs::absolute(create_tempdir("")).string();
+    auto const log = [&](std::string const &name) { return verbose ? std::string{} : (fs::path(dir) / name).string(); };
+    twist_result_t t;
+    try {
+      write_calculation(dir, files, chain.chain);
+      try {
+        nrg::generate_seed(dir, log("seed.log"));
+      } catch (std::exception const &e) { throw std::runtime_error("the seed of the twist z=" + number(chain.chain.z) + ": " + e.what()); }
+      char const *workdir_env = std::getenv("NRG_WORKDIR");
+      auto const scratch      = workdir_env ? fs::absolute(workdir_env).string() : dir;
+      nrg::solve(dir, scratch, log("solve.log"));
+      t = read_twist(dir, chain.chain.z, selected_spectra(options, correlator_table_), options.fdm, options.energies > 0);
+    } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << "solve_chain: " << e.what() << " (the files are in " << dir << ")"; }
+    if (not keep_temp_dir and not options.keep_workdir) {
+      std::error_code ec;
+      fs::remove_all(dir, ec);
+    }
+    return t;
   }
 
   result_t solver_core::process(std::vector<twist_result_t> const &results, solve_params_t const &sp, options_t const &opts) {

@@ -1,0 +1,310 @@
+#include "./calculation.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <string_view>
+#include <stdexcept>
+
+namespace nrgljubljana_interface {
+
+  namespace {
+
+    // An orbital label split into its name and its index: d[1] gives d and 1, d[] gives d and nothing
+    struct orbital_label_t {
+      std::string name, index;
+    };
+
+    orbital_label_t split_label(std::string const &orbital) {
+      auto const open = orbital.find('[');
+      if (open == std::string::npos or orbital.back() != ']') throw std::invalid_argument("the orbital " + orbital + " is not of the form x[] or x[i]");
+      return {orbital.substr(0, open), orbital.substr(open + 1, orbital.size() - open - 2)};
+    }
+
+    // The orbital's operator for an action (CR, AN or a slot #1) and a spin (UP, DO or a slot #2): d[CR, 1, UP]
+    std::string orbital_operator(std::string const &orbital, std::string const &action, std::string const &spin) {
+      auto const [name, index] = split_label(orbital);
+      return name + "[" + action + ", " + (index.empty() ? "" : index + ", ") + spin + "]";
+    }
+
+    std::vector<std::string> spins_of(models::spin_t s) {
+      switch (s) {
+        case models::spin_t::up: return {"UP"};
+        case models::spin_t::down: return {"DO"};
+        default: return {"UP", "DO"};
+      }
+    }
+
+    std::string spin_suffix(models::spin_t s) {
+      switch (s) {
+        case models::spin_t::up: return "-u";
+        case models::spin_t::down: return "-d";
+        default: return "";
+      }
+    }
+
+    std::string join(std::vector<std::string> const &items, std::string const &separator) {
+      std::string result;
+      for (auto const &item : items) result += (result.empty() ? "" : separator) + item;
+      return result;
+    }
+
+    std::string real_number(double x) {
+      if (x == 0) return "0";
+      char buffer[64];
+      auto const [end, ec] = std::to_chars(buffer, buffer + sizeof(buffer), x);
+      if (ec != std::errc{}) throw std::runtime_error("cannot format a number");
+      std::string s(buffer, end);
+      if (auto const e = s.find('e'); e != std::string::npos) {
+        auto exponent = s.substr(e + 1);
+        if (exponent.front() == '+') exponent.erase(0, 1);
+        s = s.substr(0, e) + "*^" + exponent;
+      }
+      return s;
+    }
+
+    std::string regex_escape(std::string const &s) {
+      std::string result;
+      for (char c : s) {
+        if (std::string_view(".^$|()[]{}*+?\\").find(c) != std::string_view::npos) result += '\\';
+        result += c;
+      }
+      return result;
+    }
+
+    std::string with_final_newline(std::string const &text) { return text.empty() or text.back() == '\n' ? text : text + "\n"; }
+
+  } // namespace
+
+  std::string without_comments(std::string const &text) {
+    std::string result;
+    int depth = 0;
+    for (std::size_t k = 0; k < text.size(); ++k) {
+      if (depth == 0 and text[k] == '"') {
+        auto const end = text.find('"', k + 1);
+        auto const stop = end == std::string::npos ? text.size() : end + 1;
+        result += text.substr(k, stop - k);
+        k = stop - 1;
+      } else if (text.compare(k, 2, "(*") == 0) {
+        if (depth++ == 0) result += ' ';
+        ++k;
+      } else if (depth > 0 and text.compare(k, 2, "*)") == 0) {
+        --depth;
+        ++k;
+      } else if (depth == 0) {
+        result += text[k];
+      }
+    }
+    return result;
+  }
+
+  std::string terminated(std::string const &text) {
+    auto const code = without_comments(text);
+    auto const last = code.find_last_not_of(" \t\r\n");
+    auto result     = with_final_newline(text);
+    if (last != std::string::npos and code[last] != ';') result += ";\n";
+    return result;
+  }
+
+  bool assigns(std::string const &text, std::string const &symbol) {
+    std::regex const r("(^|[^A-Za-z0-9$])" + regex_escape(symbol) + "\\s*:?=([^=]|$)");
+    return std::regex_search(without_comments(text), r);
+  }
+
+  bool names_symbol(std::string const &text, std::string const &symbol) {
+    std::regex const r("(^|[^A-Za-z0-9$])" + regex_escape(symbol) + "([^A-Za-z0-9$]|$)");
+    return std::regex_search(without_comments(text), r);
+  }
+
+  std::string wl_number(std::complex<double> x) {
+    if (x.imag() == 0) return "(" + real_number(x.real()) + ")";
+    auto const im = real_number(std::abs(x.imag())) + " I";
+    if (x.real() == 0) return "(" + std::string(x.imag() < 0 ? "-" : "") + im + ")";
+    return "(" + real_number(x.real()) + (x.imag() < 0 ? " - " : " + ") + im + ")";
+  }
+
+  std::string operator_suffix(std::string const &orbital) {
+    auto const [name, index] = split_label(orbital);
+    return name + index;
+  }
+
+  std::vector<std::string> defined_operators(std::string const &operators_text) {
+    std::vector<std::string> result;
+    std::regex const r(R"(mt[A-Za-z]*Op\s*\[\s*"([^"]+)\")");
+    auto const code = without_comments(operators_text);
+    for (auto it = std::sregex_iterator(code.begin(), code.end(), r); it != std::sregex_iterator(); ++it) {
+      auto const name = (*it)[1].str();
+      if (std::find(result.begin(), result.end(), name) == result.end()) result.push_back(name);
+    }
+    return result;
+  }
+
+  interface_operators_t interface_operators(models::block_structure_t const &blocks, std::vector<std::string> const &orbitals,
+                                            std::string const &symtype) {
+    interface_operators_t result;
+    std::string &t        = result.text;
+    auto const singlet    = [&](std::string const &name, std::string const &op, bool expectation_value) {
+      t += "mtSingletOp[\"" + name + "\", " + op + "];\n";
+      if (expectation_value) result.expectation_values.push_back(name);
+    };
+    std::string const hint = "Hint /. params";
+    for (auto const &o : orbitals) {
+      auto const x = operator_suffix(o);
+      t += "mtDoubletOp[\"A_" + x + "\", " + o + "];\n";
+      t += "mtDoubletOp[\"self_" + x + "\", (Chop @ Expand @ komutator[" + hint + ", " + orbital_operator(o, "#1", "#2") + "])&"
+         + (symtype == "ISO" ? ", nnop[" + o + "]" : "") + "];\n";
+      singlet("n_" + x, "number[" + o + "]", true);
+      singlet("n_" + x + "^2", "pow[number[" + o + "], 2]", true);
+      if (symtype == "QSZ") {
+        singlet("SZ" + x, "spinz[" + o + "]", true);
+        singlet("n_" + x + "_u", "number[" + o + ", UP]", true);
+        singlet("n_" + x + "_d", "number[" + o + ", DO]", true);
+      } else {
+        t += "mtTripletOp[\"sigma_" + x + "\", " + o + "];\n";
+      }
+    }
+    if (not orbitals.empty() and orbitals.front() == "d[]") singlet("hop0", "hop[f[0], d[]]", true);
+
+    if (symtype == "QS" or symtype == "QSZ")
+      for (auto const &b : blocks) {
+        auto const n = long(b.components.size());
+        for (long i = 0; i < n; ++i)
+          for (long j = 0; j < n; ++j) {
+            auto const &ci = b.components[i];
+            auto const &cj = b.components[j];
+            auto const oi  = orbitals.at(ci.orbital);
+            auto const oj  = orbitals.at(cj.orbital);
+            auto name      = "SigmaHartree_" + operator_suffix(oi) + (i == j ? "" : "_" + operator_suffix(oj)) + spin_suffix(ci.spin);
+            std::vector<std::string> terms;
+            for (auto const &s : spins_of(ci.spin))
+              terms.push_back("antikomutator[komutator[" + hint + ", " + orbital_operator(oi, "CR", s) + "], " + orbital_operator(oj, "AN", s) + "]");
+            auto const op = terms.size() == 1 ? "Expand[" + terms.front() + "]" : "Expand[(" + join(terms, " + ") + ") / " + std::to_string(terms.size()) + "]";
+            singlet(name, op, false);
+            result.hartree.push_back({{b.name, i, j}, name});
+          }
+      }
+    return result;
+  }
+
+  correlator_table_t model_correlator_table(models::block_structure_t const &blocks, std::vector<std::string> const &orbitals,
+                                            std::string const &symtype, std::optional<std::string> const &operators_text) {
+    correlator_table_t t;
+    t.gf          = models::gf_struct(blocks);
+    auto const io = interface_operators(blocks, orbitals, symtype);
+    t.ops         = io.expectation_values;
+    if (operators_text)
+      for (auto const &name : defined_operators(*operators_text))
+        if (std::find(t.ops.begin(), t.ops.end(), name) == t.ops.end()) t.ops.push_back(name);
+    t.hartree = io.hartree;
+    return t;
+  }
+
+  h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype) {
+    std::string const pre = "h_loc: ";
+    std::vector<std::string> names;
+    for (auto const &b : blocks) names.push_back(b.name);
+    for (auto const &[name, m] : h_loc)
+      if (std::find(names.begin(), names.end(), name) == names.end())
+        throw std::invalid_argument(pre + name + " is not a block (blocks: " + join(names, ", ") + ")");
+    h_loc_t result;
+    for (auto const &b : blocks) {
+      auto const n = long(b.components.size());
+      auto &h      = result[b.name];
+      h            = nda::matrix<std::complex<double>>::zeros({n, n});
+      auto const it = h_loc.find(b.name);
+      if (it == h_loc.end()) continue;
+      auto const &m = it->second;
+      if (m.extent(0) != n or m.extent(1) != n)
+        throw std::invalid_argument(pre + b.name + " is " + std::to_string(m.extent(0)) + "x" + std::to_string(m.extent(1)) + ", the block is "
+                                    + std::to_string(n) + "x" + std::to_string(n));
+      double largest = 0;
+      for (long i = 0; i < n; ++i)
+        for (long j = 0; j < n; ++j) largest = std::max(largest, std::abs(m(i, j)));
+      for (long i = 0; i < n; ++i)
+        for (long j = 0; j < n; ++j) {
+          auto const d = std::abs(m(i, j) - std::conj(m(j, i)));
+          if (d > 1e-10 * largest)
+            throw std::invalid_argument(pre + b.name + " is not Hermitian: " + to_string(block_element_t{b.name, i, j}) + " and "
+                                        + to_string(block_element_t{b.name, j, i}) + " differ by " + std::to_string(d) + " from conjugates");
+          h(i, j) = (m(i, j) + std::conj(m(j, i))) / 2.0;
+        }
+      if (symtype == "ISO" and largest > 0)
+        throw std::invalid_argument(pre + "symtype=ISO admits no one-body term (it breaks the isospin symmetry); " + b.name + " is nonzero");
+    }
+    return result;
+  }
+
+  std::string hloc_text(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::vector<std::string> const &orbitals) {
+    std::vector<std::string> terms;
+    for (auto const &b : blocks) {
+      auto const &h = h_loc.at(b.name);
+      auto const n  = long(b.components.size());
+      for (long i = 0; i < n; ++i)
+        for (long j = i; j < n; ++j) {
+          auto const e = h(i, j);
+          if (e == 0.0) continue;
+          auto const &ci = b.components[i];
+          auto const &cj = b.components[j];
+          auto const oi  = orbitals.at(ci.orbital);
+          auto const oj  = orbitals.at(cj.orbital);
+          if (i == j) {
+            auto const spins = spins_of(ci.spin);
+            terms.push_back(wl_number(e.real()) + " number[" + oi + (spins.size() == 1 ? ", " + spins.front() : "") + "]");
+          } else {
+            auto const si = spins_of(ci.spin), sj = spins_of(cj.spin);
+            for (std::size_t s = 0; s < si.size(); ++s)
+              terms.push_back("withAdjoint[" + wl_number(e) + ", hoppingElement[" + oi + ", " + oj + ", " + si[s] + ", " + sj.at(s) + "]]");
+          }
+        }
+    }
+    return "Hloc = " + (terms.empty() ? std::string("0") : join(terms, "\n  + ")) + ";\n";
+  }
+
+  bool is_complex(h_loc_t const &h_loc) {
+    for (auto const &[name, m] : h_loc)
+      for (long i = 0; i < m.extent(0); ++i)
+        for (long j = 0; j < m.extent(1); ++j)
+          if (m(i, j).imag() != 0) return true;
+    return false;
+  }
+
+  void check_model_files(models::model_files_t const &files, std::map<std::string, double> const &model_parameters) {
+    if (assigns(files.model_text, "H"))
+      throw std::invalid_argument("the model " + files.model_file
+                                  + " assigns H; a model defines Hint and optionally Heps, and the interface assembles H = H0 + Heps + Hloc + Hint + Hc");
+    for (auto const &[name, value] : model_parameters)
+      if (not names_symbol(files.model_text, name) and not(files.operators_text and names_symbol(*files.operators_text, name)))
+        throw std::invalid_argument("the model parameter " + name + " is not a parameter of the model " + files.model_file
+                                    + " (one-body terms from outside the model are given with h_loc)");
+  }
+
+  calculation_files_t calculation_files(models::model_files_t const &files, models::block_structure_t const &blocks,
+                                        std::vector<std::string> const &orbitals, std::string const &symtype, h_loc_t const &h_loc,
+                                        std::string const &param) {
+    calculation_files_t result;
+    result.model = terminated(files.model_text);
+    if (not assigns(files.model_text, "Heps")) result.model += "Heps = 0;\n";
+    result.model += hloc_text(h_loc, blocks, orbitals);
+    result.model += "H = H0 + Heps + Hloc + Hint + Hc;\n";
+    if (files.operators_text) result.operators = terminated(*files.operators_text);
+    result.operators += interface_operators(blocks, orbitals, symtype).text;
+    result.param = param;
+    return result;
+  }
+
+  void write_calculation(std::string const &directory, calculation_files_t const &files, nrg::wilson_chain_t const &chain) {
+    namespace fs   = std::filesystem;
+    auto const put = [&](std::string const &name, std::string const &text) {
+      std::ofstream out(fs::path(directory) / name);
+      if (not(out << text)) throw std::runtime_error("Cannot write " + (fs::path(directory) / name).string());
+    };
+    put("model.m", files.model);
+    put("modeloperators.m", files.operators);
+    put("param", files.param);
+    nrg::write_chain_file(chain, (fs::path(directory) / "chain.dat").string());
+  }
+
+} // namespace nrgljubljana_interface

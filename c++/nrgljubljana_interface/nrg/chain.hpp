@@ -56,6 +56,13 @@ namespace nrgljubljana_interface::nrg {
   std::vector<wilson_chain_t> discretize(hybridization_t const &gamma, param_section_t const &param, std::vector<double> const &twists,
                                          unsigned nmax, std::string const &diagnostic_file = {});
 
+  /// Write the chain as the chain_file of NRG Ljubljana (write_chain_file); imaginary parts only for a complex chain
+  void write_chain_file(wilson_chain_t const &chain, std::string const &path);
+
+  /// The seed of the calculation directory (generate_seed: data from param and the files it names); with a non-empty
+  /// diagnostic_file the log goes there. Throws std::runtime_error with NRG Ljubljana's message.
+  void generate_seed(std::string const &directory, std::string const &diagnostic_file = {});
+
   /// Solve the initialized calculation directory, with scratch files in scratch_directory (absolute)
   void solve(std::string const &directory, std::string const &scratch_directory, std::string const &diagnostic_file = {});
 

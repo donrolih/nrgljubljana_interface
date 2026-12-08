@@ -61,6 +61,8 @@ namespace nrgljubljana_interface {
     h5_write(grp, "bandrescale", sp.bandrescale);
     h5_write(grp, "Gamma_floor", sp.Gamma_floor);
     h5_write(grp, "model_parameters", sp.model_parameters);
+    auto h_loc = grp.create_group("h_loc");
+    for (auto const &[block, m] : sp.h_loc) h5_write(h_loc, block, m);
   }
 
   void h5_read(h5::group h5group, std::string subgroup_name, solve_params_t &sp) {
@@ -79,6 +81,11 @@ namespace nrgljubljana_interface {
     sp.Gamma_floor = solve_params_t{}.Gamma_floor; // absent in files written before it existed
     if (grp.has_key("Gamma_floor")) h5_read(grp, "Gamma_floor", sp.Gamma_floor);
     h5_read(grp, "model_parameters", sp.model_parameters);
+    sp.h_loc.clear();
+    if (grp.has_key("h_loc")) {
+      auto h_loc = grp.open_group("h_loc");
+      for (auto const &block : h_loc.get_all_subgroup_dataset_names()) h5_read(h_loc, block, sp.h_loc[block]);
+    }
   }
 
   void h5_write(h5::group h5group, std::string subgroup_name, nrg_params_t const &np) {

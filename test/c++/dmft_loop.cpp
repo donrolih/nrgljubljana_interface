@@ -45,8 +45,8 @@ namespace {
   };
   [[maybe_unused]] ::testing::Environment *const mpi_env = ::testing::AddGlobalTestEnvironment(new mpi_environment);
 
-  // The SIAM in QS as the loop sees it: G, F_l, F_r and I of imp[0,0], and its level in eps1 if with_levels
-  impurity_model_t siam_model(bool with_levels) {
+  // The SIAM in QS as the loop sees it: G, F_l, F_r and I of imp[0,0]
+  impurity_model_t siam_model() {
     impurity_model_t m;
     m.blocks          = models::block_structure("QS", 1);
     m.correlators.gf  = {{"imp", 1}};
@@ -59,7 +59,6 @@ namespace {
                                  {"F_r", {entry("A_d", "self_d")}},
                                  {"I", {entry("self_d", "self_d")}}};
     m.correlators.hartree     = {{{"imp", 0, 0}, "SigmaHartree"}};
-    if (with_levels) m.levels = {{{"imp", 0, 0}, "eps1"}};
     m.text = "def1ch[1];\nHint = U1 hubbard[d[]];\n";
     return m;
   }
@@ -68,7 +67,7 @@ namespace {
 
   double const D = 1.0, c = 0.5;
 
-  // Σ = c Δ; records the levels it was given
+  // Σ = c Δ; records the h_loc of imp it was given
   class mock_solver : public impurity_solver_t {
    public:
     explicit mock_solver(impurity_model_t model, mpi::communicator comm = {}) : model_(std::move(model)), comm_(comm) {}
@@ -83,14 +82,14 @@ namespace {
       twist_result_t twist;
       twist.spectra["A_d-A_d"] = nrg::spectrum_bins_t{{-0.5, 0.5}, {0.5, 0.5}, {}, false};
       result_.twists.push_back(std::move(twist));
-      levels.push_back(sp.model_parameters.at("eps1"));
+      levels.push_back(sp.h_loc.at("imp")(0, 0));
       return result_;
     }
     [[nodiscard]] impurity_model_t const &model() const override { return model_; }
     [[nodiscard]] refreq_log mesh() const override { return test_mesh(); }
     [[nodiscard]] mpi::communicator communicator() const override { return comm_; }
 
-    std::vector<double> levels;
+    std::vector<std::complex<double>> levels;
 
    private:
     impurity_model_t model_;
@@ -156,7 +155,7 @@ namespace {
 } // namespace
 
 TEST(Loop, FixedMu) {
-  mock_solver solver(siam_model(true));
+  mock_solver solver(siam_model());
   bethe_lattice_t const lattice(D);
   linear_mixer mixer(0.5);
   convergence_t convergence(convergence_params());
@@ -168,13 +167,13 @@ TEST(Loop, FixedMu) {
   // Integrated: pointwise the deviation peaks at the √ band edges (0.04 measured), where the closed form is steepest
   EXPECT_LT(spectral_distance(*loop.G_loc(), fixed_point(mu0)).max, 1e-2);
   ASSERT_FALSE(solver.levels.empty());
-  for (double level : solver.levels) EXPECT_EQ(level, -mu0); // on-site energy 0
+  for (auto level : solver.levels) EXPECT_EQ(level, -mu0); // on-site energy 0
   EXPECT_EQ(long(solver.levels.size()), loop.iteration());
 }
 
 // With a filling goal the converged μ is the root of n_D'(μ) = goal, here found by bisection on the closed form
 TEST(Loop, FillingGoal) {
-  mock_solver solver(siam_model(true));
+  mock_solver solver(siam_model());
   bethe_lattice_t const lattice(D);
   linear_mixer mixer(0.5);
   convergence_t convergence(convergence_params());
@@ -199,7 +198,7 @@ TEST(Loop, Broyden) {
   bethe_lattice_t const lattice(D);
   double const mu0 = 0.1;
   auto iterations = [&](mixer_t &mixer) {
-    mock_solver solver(siam_model(true));
+    mock_solver solver(siam_model());
     convergence_t convergence(convergence_params());
     dmft_loop loop(solver, lattice, mixer, convergence, loop_params());
     loop.initialize(constant(dcomplex(0.2, -1e-3)), mu0);
@@ -215,7 +214,7 @@ TEST(Loop, Broyden) {
 
 // With mu, the μ control moves μ during the warmup and only measures the filling afterwards
 TEST(Loop, BroydenMovesMu) {
-  mock_solver solver(siam_model(true));
+  mock_solver solver(siam_model());
   bethe_lattice_t const lattice(D);
   broyden_params_t p;
   p.mu     = true;
@@ -249,7 +248,7 @@ TEST(Loop, StepRunCallbackStatistics) {
     return loop;
   };
   bethe_lattice_t const lattice(D);
-  mock_solver s1(siam_model(true)), s2(siam_model(true));
+  mock_solver s1(siam_model()), s2(siam_model());
   linear_mixer m1(0.5), m2(0.5);
   convergence_t c1(convergence_params()), c2(convergence_params());
 
@@ -281,18 +280,15 @@ TEST(Loop, Errors) {
   linear_mixer mixer(0.5);
   convergence_t convergence(convergence_params());
 
-  mock_solver no_levels(siam_model(false));
-  expect_error<std::invalid_argument>([&] { (void)dmft_loop(no_levels, lattice, mixer, convergence, loop_params()); },
-                                      "the model has no level for imp[0,0]");
-  auto no_Sigma = siam_model(true);
+  auto no_Sigma = siam_model();
   no_Sigma.correlators.correlators.erase("F_l");
   mock_solver without_F_l(no_Sigma);
   expect_error<std::invalid_argument>([&] { (void)dmft_loop(without_F_l, lattice, mixer, convergence, loop_params()); },
                                       "the model does not give G, F_l, F_r and I");
-  mock_solver solver(siam_model(true));
+  mock_solver solver(siam_model());
   auto p                         = loop_params();
-  p.solve_params.model_parameters["eps1"] = -0.3;
-  expect_error<std::invalid_argument>([&] { (void)dmft_loop(solver, lattice, mixer, convergence, p); }, "the model parameter eps1 is an impurity level");
+  p.solve_params.h_loc["imp"] = nda::matrix<std::complex<double>>(1, 1);
+  expect_error<std::invalid_argument>([&] { (void)dmft_loop(solver, lattice, mixer, convergence, p); }, "h_loc is set by the loop");
   p                 = loop_params();
   p.options.broaden = false;
   expect_error<std::invalid_argument>([&] { (void)dmft_loop(solver, lattice, mixer, convergence, p); }, "must have fdm and broaden");
@@ -315,7 +311,7 @@ TEST(Loop, AllRanksAgree) {
   mpi::communicator world;
   bethe_lattice_t const lattice(D);
   auto run = [&](mpi::communicator comm, long steps) {
-    mock_solver solver(siam_model(true), comm);
+    mock_solver solver(siam_model(), comm);
     linear_mixer mixer(0.5);
     convergence_t convergence(convergence_params());
     dmft_loop loop(solver, lattice, mixer, convergence, loop_params(), mu_control_t{goal_params(0.8)});
@@ -363,7 +359,7 @@ namespace {
     run_record_t record;
 
     loop_set_t(std::string const &run_dir, double alpha = 0.5, double T = 0.01, bool keep_history = true)
-       : solver(siam_model(true)), mixer(alpha), loop(make(run_dir, T, keep_history)) {
+       : solver(siam_model()), mixer(alpha), loop(make(run_dir, T, keep_history)) {
       loop.set_callback([this](step_result_t const &r) {
         record.mus.push_back(r.mu_next);
         record.statuses.push_back(r.convergence.status);

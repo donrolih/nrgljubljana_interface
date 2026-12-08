@@ -1,0 +1,383 @@
+// The calculation directory of a twist: the texts the interface writes (model.m, modeloperators.m, param) and the
+// seed nrginit++ makes from them. No NRG run.
+
+#include <nrgljubljana_interface/nrg/parameter_file.hpp>
+#include <nrgljubljana_interface/solver/calculation.hpp>
+#include <nrgljubljana_interface/solver_core.hpp>
+
+#include <triqs/test_tools/gfs.hpp>
+
+#include <array>
+#include <cmath>
+#include <complex>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace nrgljubljana_interface;
+namespace fs   = std::filesystem;
+using dcomplex = std::complex<double>;
+using cmatrix  = nda::matrix<dcomplex>;
+
+namespace {
+
+  template <typename F> std::string error_of(F &&f) {
+    try {
+      f();
+    } catch (std::exception const &e) { return e.what(); }
+    return {};
+  }
+
+  bool contains(std::string const &s, std::string const &part) { return s.find(part) != std::string::npos; }
+
+  // The chain length from Nmax = 6 (Tmin = 0 in the solve parameters)
+  solver_core make_solver(std::string const &model, std::string const &symtype) {
+    constr_params_t cp;
+    cp.model   = model;
+    cp.symtype = symtype;
+    solver_core S{cp};
+    S.nrg_params.Nmax = 6;
+    return S;
+  }
+
+  // A fresh directory under the working directory, removed at the end of the test
+  struct scratch_dir {
+    fs::path path;
+    explicit scratch_dir(std::string const &name) : path(fs::absolute("calculation-" + name)) {
+      fs::remove_all(path);
+      fs::create_directories(path);
+    }
+    ~scratch_dir() { fs::remove_all(path); }
+  };
+
+  std::string read(fs::path const &file) {
+    std::ifstream in(file);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+  }
+
+  // A chain of the given modes, each its own block: V = 0.3, E = 0, T_n = 0.5 Λ^(-n/2), Λ = 2, z = 1, bandrescale 1
+  twist_chain_t test_chain(std::vector<models::chain_mode_t> const &modes, long nmax = 6) {
+    nrg::wilson_chain_t c;
+    c.z           = 1;
+    c.Lambda      = 2;
+    c.bandrescale = 1;
+    c.modes       = long(modes.size());
+    c.nmax        = nmax;
+    c.gauge       = "polar";
+    auto const diagonal = [&](double x) {
+      cmatrix m = cmatrix::zeros({c.modes, c.modes});
+      for (long i = 0; i < c.modes; ++i) m(i, i) = x;
+      return m;
+    };
+    c.V = diagonal(0.3);
+    for (long n = 0; n <= nmax; ++n) {
+      c.E.push_back(diagonal(0));
+      c.T.push_back(diagonal(0.5 * std::pow(2.0, -n / 2.0)));
+    }
+    for (long i = 0; i < c.modes; ++i) c.blocks.push_back({i});
+    return {c, modes};
+  }
+
+  solve_params_t params(std::map<std::string, double> const &model_parameters, h_loc_t const &h_loc = {}) {
+    solve_params_t sp;
+    sp.Lambda           = 2;
+    sp.Tmin             = 0;
+    sp.bandrescale      = 1;
+    sp.keep             = 50;
+    sp.model_parameters = model_parameters;
+    sp.h_loc            = h_loc;
+    return sp;
+  }
+
+  cmatrix m1(dcomplex a) {
+    cmatrix m(1, 1);
+    m(0, 0) = a;
+    return m;
+  }
+
+  cmatrix m2(dcomplex a, dcomplex b, dcomplex c, dcomplex d) {
+    cmatrix m(2, 2);
+    m(0, 0) = a;
+    m(0, 1) = b;
+    m(1, 0) = c;
+    m(1, 1) = d;
+    return m;
+  }
+
+  // The files of the solver for the chain of its modes, with every operator of modeloperators.m requested (so that
+  // each definition is evaluated), written to dir and seeded; the text of data
+  std::string seed(solver_core &S, solve_params_t const &sp, fs::path const &dir) {
+    auto const chain = test_chain(S.chain_modes());
+    auto files       = S.calculation(chain, sp);
+    std::string ops;
+    for (auto const &name : defined_operators(files.operators)) ops += (ops.empty() ? "" : " ") + name;
+    auto const at = files.param.find("\nops=") + 1;
+    files.param.replace(at, files.param.find('\n', at) - at, "ops=" + ops);
+    write_calculation(dir.string(), files, chain.chain);
+    nrg::generate_seed(dir.string(), (dir / "seed.log").string());
+    return read(dir / "data");
+  }
+
+  // Whether the seed holds the operator: a line with its tensor tag (s, d, t) and name
+  bool has_operator(std::string const &data, std::string const &name) {
+    return contains(data, "\ns" + name + "\n") or contains(data, "\nd" + name + "\n") or contains(data, "\nt" + name + "\n");
+  }
+
+} // namespace
+
+TEST(Syntax, WlNumber) {
+  EXPECT_EQ(wl_number(0.0), "(0)");
+  EXPECT_EQ(wl_number(-0.25), "(-0.25)");
+  EXPECT_EQ(wl_number(1e-5), "(1*^-05)");
+  EXPECT_EQ(wl_number(-1.5e20), "(-1.5*^20)");
+  EXPECT_EQ(wl_number(dcomplex(0.01, 0.02)), "(0.01 + 0.02 I)");
+  EXPECT_EQ(wl_number(dcomplex(0.01, -0.02)), "(0.01 - 0.02 I)");
+  EXPECT_EQ(wl_number(dcomplex(0, -1)), "(-1 I)");
+}
+
+TEST(Syntax, Comments) {
+  EXPECT_EQ(without_comments("a (* x (* y *) z *) b"), "a   b");
+  EXPECT_EQ(without_comments("s = \"(* kept *)\"; (* gone *)"), "s = \"(* kept *)\";  ");
+  EXPECT_EQ(terminated("x = 1"), "x = 1\n;\n");
+  EXPECT_EQ(terminated("x = 1;\n"), "x = 1;\n");
+  EXPECT_EQ(terminated("x = 1; (* note *)"), "x = 1; (* note *)\n");
+  EXPECT_EQ(terminated("x = 1 (* note *)\n"), "x = 1 (* note *)\n;\n");
+  EXPECT_EQ(terminated(""), "");
+}
+
+TEST(Syntax, AssignsAndNames) {
+  EXPECT_TRUE(assigns("Heps = eps1 number[d[]];", "Heps"));
+  EXPECT_TRUE(assigns("Heps := 0;", "Heps"));
+  EXPECT_FALSE(assigns("If[Heps == 0, 1];", "Heps"));
+  EXPECT_FALSE(assigns("(* Heps = 0 *)", "Heps"));
+  EXPECT_FALSE(assigns("Hint = U1 hubbard[d[]];", "H"));
+  EXPECT_TRUE(assigns("Hint = 0;\nH = H0 + Hint;", "H"));
+  EXPECT_TRUE(names_symbol("Hint = U1 hubbard[d[]];", "U1"));
+  EXPECT_FALSE(names_symbol("Hint = U12 hubbard[d[]];", "U1"));
+  EXPECT_FALSE(names_symbol("Hint = 0; (* U1 *)", "U1"));
+}
+
+TEST(Syntax, OperatorNames) {
+  EXPECT_EQ(operator_suffix("d[]"), "d");
+  EXPECT_EQ(operator_suffix("d[1]"), "d1");
+  EXPECT_EQ(operator_suffix("a[]"), "a");
+  EXPECT_EQ(defined_operators("mtSingletOp[\"x\", 1];\n(* mtSingletOp[\"y\", 1]; *)\nmtDoubletOp[ \"A\", d[]];\nmtSingletOp[\"x\", 2];\n"),
+            (std::vector<std::string>{"x", "A"}));
+}
+
+TEST(HLoc, Checked) {
+  auto const qs = models::block_structure("QS", 2);
+  auto h        = checked_h_loc({}, qs, "QS");
+  ASSERT_EQ(h.at("imp").shape(), (std::array<long, 2>{2, 2}));
+  for (long i = 0; i < 2; ++i)
+    for (long j = 0; j < 2; ++j) EXPECT_EQ(h.at("imp")(i, j), 0.0);
+  // The Hermitian part, within the tolerance
+  h = checked_h_loc({{"imp", m2(-0.1, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01 + 1e-13), 0.3)}}, qs, "QS");
+  EXPECT_NEAR(std::abs(h.at("imp")(1, 0) - dcomplex(0.02, -0.01 + 5e-14)), 0, 1e-16);
+  EXPECT_EQ(h.at("imp")(0, 1), std::conj(h.at("imp")(1, 0)));
+  EXPECT_TRUE(is_complex(h));
+  EXPECT_FALSE(is_complex(checked_h_loc({{"imp", m2(-0.1, 0.02, 0.02, 0.3)}}, qs, "QS")));
+
+  auto e = error_of([&] { checked_h_loc({{"up", m1(0)}}, qs, "QS"); });
+  EXPECT_TRUE(contains(e, "h_loc: up is not a block (blocks: imp)")) << e;
+  e = error_of([&] { checked_h_loc({{"imp", m1(0)}}, qs, "QS"); });
+  EXPECT_TRUE(contains(e, "imp is 1x1, the block is 2x2")) << e;
+  e = error_of([&] { checked_h_loc({{"imp", m2(0, 0.1, 0.2, 0)}}, qs, "QS"); });
+  EXPECT_TRUE(contains(e, "imp is not Hermitian: imp[0,1] and imp[1,0]")) << e;
+  e = error_of([&] { checked_h_loc({{"imp", m1(-0.5)}}, models::block_structure("ISO", 1), "ISO"); });
+  EXPECT_TRUE(contains(e, "symtype=ISO admits no one-body term")) << e;
+  EXPECT_EQ(checked_h_loc({{"imp", m1(0)}}, models::block_structure("ISO", 1), "ISO").at("imp")(0, 0), 0.0);
+}
+
+TEST(HLoc, Text) {
+  std::vector<std::string> const two{"d[1]", "d[2]"};
+  auto const qs = models::block_structure("QS", 2);
+  EXPECT_EQ(hloc_text(checked_h_loc({{"imp", m2(-0.2, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}}, qs, "QS"), qs, two),
+            "Hloc = (-0.2) number[d[1]]\n"
+            "  + withAdjoint[(0.01 + 0.02 I), hoppingElement[d[1], d[2], UP, UP]]\n"
+            "  + withAdjoint[(0.01 + 0.02 I), hoppingElement[d[1], d[2], DO, DO]];\n");
+  auto const qsz = models::block_structure("QSZ", 1);
+  EXPECT_EQ(hloc_text(checked_h_loc({{"up", m1(-0.2)}, {"dn", m1(1e-5)}}, qsz, "QSZ"), qsz, {"d[]"}),
+            "Hloc = (-0.2) number[d[], UP]\n  + (1*^-05) number[d[], DO];\n");
+  EXPECT_EQ(hloc_text(checked_h_loc({}, qsz, "QSZ"), qsz, {"d[]"}), "Hloc = 0;\n");
+}
+
+TEST(Files, SiamQs) {
+  auto S           = make_solver("SIAM", "QS");
+  auto const files = S.calculation(test_chain(S.chain_modes()), params({{"U1", 0.5}, {"eps1", -0.25}}, {{"imp", m1(-0.1)}}));
+  EXPECT_EQ(files.model,
+            "def1ch[1];\n"
+            "Heps = eps1 number[d[]];\n"
+            "Hint = U1 hubbard[d[]];\n"
+            "Hloc = (-0.1) number[d[]];\n"
+            "H = H0 + Heps + Hloc + Hint + Hc;\n");
+  EXPECT_EQ(files.operators,
+            "mtDoubletOp[\"A_d\", d[]];\n"
+            "mtDoubletOp[\"self_d\", (Chop @ Expand @ komutator[Hint /. params, d[#1, #2]])&];\n"
+            "mtSingletOp[\"n_d\", number[d[]]];\n"
+            "mtSingletOp[\"n_d^2\", pow[number[d[]], 2]];\n"
+            "mtTripletOp[\"sigma_d\", d[]];\n"
+            "mtSingletOp[\"hop0\", hop[f[0], d[]]];\n"
+            "mtSingletOp[\"SigmaHartree_d\", Expand[(antikomutator[komutator[Hint /. params, d[CR, UP]], d[AN, UP]] + "
+            "antikomutator[komutator[Hint /. params, d[CR, DO]], d[AN, DO]]) / 2]];\n");
+  auto const sections = nrg::read_parameter_sections(files.param, "param");
+  auto const &p       = sections.at("param");
+  EXPECT_EQ(p.at("model"), "model.m");
+  EXPECT_EQ(p.at("symtype"), "QS");
+  EXPECT_EQ(p.at("tri"), "none");
+  EXPECT_EQ(p.at("chain_file"), "chain.dat");
+  EXPECT_EQ(p.at("Nmax"), "6");
+  EXPECT_EQ(p.at("z"), "1");
+  EXPECT_EQ(p.at("Lambda"), "2");
+  EXPECT_EQ(p.at("bandrescale"), "1");
+  EXPECT_FALSE(p.contains("options"));
+  // No correlators yet: only the expectation values
+  EXPECT_EQ(p.at("ops"), "n_d n_d^2 hop0");
+  EXPECT_EQ(sections.at("extra").at("U1"), "0.5");
+  EXPECT_EQ(sections.at("extra").at("eps1"), "-0.25");
+  EXPECT_EQ(S.correlator_table().hartree, (std::vector<hartree_term_t>{{{"imp", 0, 0}, "SigmaHartree_d"}}));
+
+  // A longer chain is solved to the twist's length; a shorter one is refused
+  auto const longer = S.calculation(test_chain(S.chain_modes(), 10), params({{"U1", 0.5}, {"eps1", -0.25}}));
+  EXPECT_EQ(nrg::read_parameter_sections(longer.param, "param").at("param").at("Nmax"), "6");
+  auto const e = error_of([&] { S.calculation(test_chain(S.chain_modes(), 4), params({{"U1", 0.5}, {"eps1", -0.25}})); });
+  EXPECT_TRUE(contains(e, "the chain has sites 0..4, the twist z=1 needs 0..6")) << e;
+
+  // Without h_loc
+  EXPECT_TRUE(contains(S.calculation(test_chain(S.chain_modes()), params({{"U1", 0.5}, {"eps1", -0.25}})).model, "Hloc = 0;\n"));
+}
+
+TEST(Files, SiamQsz) {
+  auto S           = make_solver("SIAM", "QSZ");
+  auto const files = S.calculation(test_chain(S.chain_modes()), params({{"U1", 0.5}, {"eps1", -0.25}, {"B1", 0.1}}, {{"up", m1(0.05)}}));
+  EXPECT_EQ(files.model,
+            "def1ch[1];\n"
+            "Heps = eps1 number[d[]] + B1 spinz[d[]];\n"
+            "Hint = U1 hubbard[d[]];\n"
+            "Hloc = (0.05) number[d[], UP];\n"
+            "H = H0 + Heps + Hloc + Hint + Hc;\n");
+  for (auto const *line : {"mtSingletOp[\"SZd\", spinz[d[]]];\n", "mtSingletOp[\"n_d_u\", number[d[], UP]];\n",
+                           "mtSingletOp[\"SigmaHartree_d-u\", Expand[antikomutator[komutator[Hint /. params, d[CR, UP]], d[AN, UP]]]];\n",
+                           "mtSingletOp[\"SigmaHartree_d-d\", Expand[antikomutator[komutator[Hint /. params, d[CR, DO]], d[AN, DO]]]];\n"})
+    EXPECT_TRUE(contains(files.operators, line)) << line;
+  EXPECT_FALSE(contains(files.operators, "sigma_d"));
+  EXPECT_EQ(S.correlator_table().ops, (std::vector<std::string>{"n_d", "n_d^2", "SZd", "n_d_u", "n_d_d", "hop0"}));
+}
+
+TEST(Files, SiamIso) {
+  auto S           = make_solver("SIAM", "ISO");
+  auto const files = S.calculation(test_chain(S.chain_modes()), params({{"U1", 0.5}}));
+  EXPECT_TRUE(contains(files.model, "Hloc = 0;\n"));
+  EXPECT_TRUE(contains(files.model, "Heps = 0;\n")); // the ISO model has none
+  EXPECT_TRUE(contains(files.operators, "mtDoubletOp[\"self_d\", (Chop @ Expand @ komutator[Hint /. params, d[#1, #2]])&, nnop[d[]]];\n"));
+  EXPECT_FALSE(contains(files.operators, "SigmaHartree"));
+  EXPECT_TRUE(S.correlator_table().hartree.empty());
+}
+
+TEST(Files, TwoOrbitals) {
+  auto S           = make_solver("2orb-UJ", "QS");
+  auto const files = S.calculation(test_chain(S.chain_modes()), params({{"U1", 0.5}, {"U2", 0.5}, {"U12", 0.3}, {"J12", 0.1}, {"eps1", 0}, {"eps2", 0}},
+                                                                       {{"imp", m2(0, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}}));
+  // The model's operators first, then the interface's
+  EXPECT_EQ(files.operators.find("mtSingletOp[\"S_d1S_d2\""), 0u);
+  for (auto const *name : {"A_d1", "self_d2", "n_d2^2", "sigma_d1", "SigmaHartree_d1", "SigmaHartree_d1_d2", "SigmaHartree_d2_d1"})
+    EXPECT_TRUE(contains(files.operators, "\"" + std::string(name) + "\"")) << name;
+  EXPECT_TRUE(contains(files.operators, "komutator[Hint /. params, d[#1, 1, #2]]"));
+  EXPECT_FALSE(contains(files.operators, "hop0"));
+  EXPECT_EQ(S.correlator_table().ops, (std::vector<std::string>{"n_d1", "n_d1^2", "n_d2", "n_d2^2", "S_d1S_d2", "n_d1n_d2"}));
+  EXPECT_EQ(S.correlator_table().hartree.size(), 4u);
+  // A complex h_loc makes a complex run
+  auto const p = nrg::read_parameter_sections(files.param, "param").at("param");
+  EXPECT_EQ(p.at("options"), "COMPLEX");
+  EXPECT_EQ(p.at("reim"), "true");
+}
+
+TEST(Files, Refused) {
+  auto S           = make_solver("SIAM", "QS");
+  auto const chain = test_chain(S.chain_modes());
+  auto e           = error_of([&] { S.calculation(chain, params({{"U1", 0.5}, {"eps1", 0}, {"Uu", 1}})); });
+  EXPECT_TRUE(contains(e, "the model parameter Uu is not a parameter of the model")) << e;
+  e = error_of([&] { S.calculation(chain, params({{"U1", 0.5}, {"eps1", 0}}, {{"imp", m1(dcomplex(0, 1))}})); });
+  EXPECT_TRUE(contains(e, "imp is not Hermitian")) << e;
+  auto sp   = params({{"U1", 0.5}, {"eps1", 0}});
+  sp.Lambda = 3;
+  e         = error_of([&] { S.calculation(chain, sp); });
+  EXPECT_TRUE(contains(e, "the chain was discretized with Lambda=2")) << e;
+  sp             = params({{"U1", 0.5}, {"eps1", 0}});
+  sp.bandrescale = 2;
+  e              = error_of([&] { S.calculation(chain, sp); });
+  EXPECT_TRUE(contains(e, "bandrescale=1")) << e;
+  auto const Z = make_solver("SIAM", "QSZ");
+  e            = error_of([&] { S.calculation(test_chain(Z.chain_modes()), params({{"U1", 0.5}, {"eps1", 0}})); });
+  EXPECT_TRUE(contains(e, "the chain's modes are not those")) << e;
+
+  scratch_dir const scratch("assigns-H");
+  std::ofstream(scratch.path / "model.m") << "def1ch[1];\nHint = U1 hubbard[d[]];\nH = H0 + Hint + Hc;\n";
+  auto T = make_solver((scratch.path / "model.m").string(), "QS");
+  e      = error_of([&] { T.calculation(test_chain(T.chain_modes()), params({{"U1", 0.5}})); });
+  EXPECT_TRUE(contains(e, "assigns H")) << e;
+}
+
+// Every shipped model, a model without a final ";" and a side-coupled one seed from the directory the interface writes
+TEST(Seed, Models) {
+  struct case_t {
+    std::string model, symtype;
+    std::map<std::string, double> parameters;
+    h_loc_t h_loc;
+    std::vector<std::string> operators; // some that data must hold
+  };
+  std::vector<case_t> const cases = {
+     {"SIAM", "QS", {{"U1", 0.5}, {"eps1", -0.25}}, {{"imp", m1(0.01)}}, {"n_d", "hop0", "SigmaHartree_d"}},
+     {"SIAM", "QSZ", {{"U1", 0.5}, {"eps1", -0.25}, {"B1", 0.01}}, {{"up", m1(0.01)}, {"dn", m1(-0.01)}}, {"n_d", "SZd", "n_d_u", "n_d_d"}},
+     {"SIAM", "ISO", {{"U1", 0.5}}, {}, {"n_d", "n_d^2", "self_d", "sigma_d"}},
+     {"2orb-UJ", "QS",
+      {{"U1", 0.5}, {"U2", 0.5}, {"U12", 0.3}, {"J12", 0.1}, {"eps1", -0.4}, {"eps2", -0.4}},
+      {{"imp", m2(0, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}},
+      {"n_d1", "n_d2^2", "S_d1S_d2", "n_d1n_d2"}},
+     {"Holstein", "QS", {{"U1", 0.5}, {"eps1", -0.25}, {"omega", 0.1}, {"g1", 0.05}, {"n1", 1}, {"Nph", 4}}, {}, {"n_d", "nph", "displ", "aan"}},
+  };
+  for (auto const &c : cases) {
+    auto const label = c.model + " " + c.symtype;
+    scratch_dir const scratch(c.model + "-" + c.symtype);
+    auto S = make_solver(c.model, c.symtype);
+    std::string data;
+    auto const e = error_of([&] { data = seed(S, params(c.parameters, c.h_loc), scratch.path); });
+    ASSERT_EQ(e, "") << label << ": " << read(scratch.path / "seed.log");
+    for (auto const &op : c.operators) EXPECT_TRUE(has_operator(data, op)) << label << ": " << op;
+  }
+
+  scratch_dir const models("models");
+  std::ofstream(models.path / "open.m") << "def1ch[1];\nHint = U1 hubbard[d[]] (* no final semicolon *)";
+  std::ofstream(models.path / "side.m") << "def1ch[2];\nHint = U1 hubbard[d[]] + Ua hubbard[a[]];\n";
+  {
+    scratch_dir const scratch("open");
+    auto S = make_solver((models.path / "open.m").string(), "QS");
+    EXPECT_EQ(error_of([&] { seed(S, params({{"U1", 0.5}}, {{"imp", m1(-0.25)}}), scratch.path); }), "") << read(scratch.path / "seed.log");
+  }
+  {
+    scratch_dir const scratch("side");
+    auto S = make_solver((models.path / "side.m").string(), "QS");
+    std::string data;
+    auto const e = error_of([&] { data = seed(S, params({{"U1", 0.5}, {"Ua", 0.3}}, {{"imp", m2(-0.25, 0.1, 0.1, -0.15)}}), scratch.path); });
+    ASSERT_EQ(e, "") << read(scratch.path / "seed.log");
+    for (auto const *op : {"n_a", "self_a", "SigmaHartree_d_a"}) EXPECT_TRUE(has_operator(data, op)) << op;
+  }
+}
+
+// An unbound parameter is NRG Ljubljana's error, with the twist named
+TEST(Seed, UnboundParameter) {
+  auto S     = make_solver("SIAM", "QS");
+  auto const e = error_of([&] { S.solve_chain(test_chain(S.chain_modes()), params({{"eps1", -0.25}})); });
+  EXPECT_TRUE(contains(e, "the seed of the twist z=1")) << e;
+  EXPECT_TRUE(contains(e, "Unresolved symbol U1")) << e;
+  auto const at = e.find("(the files are in ");
+  ASSERT_NE(at, std::string::npos) << e;
+  fs::remove_all(e.substr(at + 18, e.find(')', at) - at - 18));
+}
+
+MAKE_MAIN

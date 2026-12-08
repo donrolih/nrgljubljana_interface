@@ -101,7 +101,7 @@ TEST(SolverConstruction, ShippedModels) {
 TEST(SolverConstruction, Description) {
   auto const siam = make_solver("SIAM", "QSZ");
   EXPECT_EQ(siam.model_description(), (nrg::model_description_t{1, {"d[]"}}));
-  EXPECT_TRUE(siam.model_files().model_file.ends_with("/SIAM/model.m"));
+  EXPECT_TRUE(siam.model_files().model_file.ends_with("/SIAM/QSZ/model.m"));
   EXPECT_EQ(siam.blocks()[1], (models::block_t{"dn", 1, {{0, models::spin_t::down}}}));
 
   auto const two = make_solver("2orb-UJ", "QS");
