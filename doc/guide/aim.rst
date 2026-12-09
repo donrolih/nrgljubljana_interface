@@ -26,7 +26,7 @@ the python :download:`script <aim.py>`:
 
 .. literalinclude:: aim.py
 
-Running this script takes a few minutes and generates an
+Running this script takes about half an hour on eight cores and generates an
 HDF5 archive file called :file:`aim_solution.h5`. This file contains
 the impurity spectral function, Green's function, self-energy, the expectation values of local variables, here
 :math:`\langle n \rangle` and :math:`\langle n^2 \rangle`, and the result object of the solve. Let us plot
@@ -59,10 +59,10 @@ and the physical temperature :math:`T`.
 Here we construct the Solver object. The most important parameters here
 are the model name and its symmetry type, as well as the mesh parameters which
 define the logarithmic discretization mesh on which all quantities (input and
-output) are defined. The models are described in template files in the directory
-``templates/``. The program
+output) are defined. The model ``SIAM`` is one of the models shipped with the interface (:ref:`SIAM`); a model of
+your own is a file ``model.m`` (:ref:`defining_models`). The program
 will automatically determine the correct block structure of hybridisation
-and Green's functions from the templates. This ensures that all quantities
+and Green's functions from the model. This ensures that all quantities
 within Solver are correctly initialized, and in particular that the block structure
 of all Green's function objects is consistent.
 
@@ -102,7 +102,7 @@ We can now call the solver:
 
 The solve options are given next to the solve parameters (see :ref:`options_results`). Here ``correlators``
 selects the four correlators from which the self-energy is computed, :math:`\Sigma = \Sigma_H + I - F_l G^{-1} F_r`;
-the template provides more (for example the charge and spin susceptibilities), which are then not computed.
+the model provides more (for example the charge and spin susceptibilities), which are then not computed.
 
 The spectral bins of each correlator are kept in the result of the solve, so a correlator can be broadened again,
 here with a wider broadening, without running NRG:

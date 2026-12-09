@@ -11,7 +11,7 @@ U = 4.0      # Hubbard repulsion
 goal = 0.8   # band filling, both spins
 T = 0.0025   # temperature
 
-# The impurity solver: the model template and the logarithmic frequency mesh
+# The impurity solver: the model and the logarithmic frequency mesh
 S = Solver(model="SIAM", symtype="QS", mesh_min=1e-7, mesh_max=40.0, mesh_ratio=1.01)
 S.set_nrg_params(Nmax=68, xmax=30, bins=500)
 

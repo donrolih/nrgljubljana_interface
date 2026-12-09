@@ -25,7 +25,7 @@ Here is the python :download:`script <holstein.py>`:
 
 .. literalinclude:: holstein.py
 
-Running this script takes a few minutes and generates an HDF5 archive file called :file:`holstein_solution.h5`.
+Running this script takes about three hours on eight cores and generates an HDF5 archive file called :file:`holstein_solution.h5`.
 Let us plot the spectral function:
 
 .. plot:: guide/holstein_plot.py
@@ -39,19 +39,22 @@ Let us now go through the script in some more detail, focusing on the difference
 standard Anderson impurity model.
 
 .. literalinclude:: holstein.py
-  :lines: 5-10
+  :lines: 5-11
 
 Here we set the parameters. Note that we have set the Hubbard parameter to zero, thus this is
 a pure Holstein impurity problem, with the correlation effects stemming solely from the electron-phonon
 coupling. We set :math:`n_1` to 1, to ensure particle-hole symmetry.
 
 .. literalinclude:: holstein.py
-  :lines: 13
+  :lines: 14
 
-Here we construct the Solver object. Note the model name which contains the phonon number cutoff (10).
-In NRGLjubljana_interface, the model names are actually paths to template files (either those
-bundled with the interface in the directory ``templates/``, or custom templates created by the user). In the case of the Anderson-Holstein
-model, the template files need to be generated for a specific value of the phonon cutoff.
+Here we construct the Solver object with the shipped model ``Holstein`` (:ref:`Holstein`).
+
+.. literalinclude:: holstein.py
+  :lines: 20
+
+The phonon cutoff ``Nph``, the largest number of phonons kept, is a model parameter like the others; it sets the
+size of the phonon space, so a larger cutoff costs more time.
 
 .. literalinclude:: holstein.py
   :lines: 36-38

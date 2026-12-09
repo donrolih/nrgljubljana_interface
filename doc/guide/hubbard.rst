@@ -37,18 +37,18 @@ three consecutive iterations in which the local spectral function changes by les
   :lines: 22-24
 
 The loop takes the solver, the lattice and the loop controls, the floors of the spectral parts of :math:`\Delta`
-and :math:`\Sigma`, the run directory, and the keyword arguments of ``Solver.solve``. The impurity level ``eps1``
-is not among them: the template maps it to the impurity (its ``[levels]`` section), and the loop sets it from the
-on-site energy of the lattice and :math:`\mu` in each iteration.
+and :math:`\Sigma`, the run directory, and the keyword arguments of ``Solver.solve``. The loop sets the impurity
+level through ``h_loc``, the on-site energy of the lattice minus :math:`\mu` in each iteration, so the model's own
+level ``eps1`` is 0 (see :ref:`dmft_level`):
 
 .. literalinclude:: hubbard.py
-  :lines: 27-30
+  :lines: 28-31
 
 The loop starts from the Hartree self-energy :math:`U/2` and :math:`\mu = 0.51`, or continues an interrupted run
 from the checkpoint in its run directory:
 
 .. literalinclude:: hubbard.py
-  :lines: 33-38
+  :lines: 33-37
 
 During the run the loop writes three files in ``run/``: ``stats.dat``, one line per iteration (μ and μ for the next
 iteration, the filling, the convergence measures, the mixing residual, the causal projections, the status),
@@ -57,7 +57,7 @@ iteration, the filling, the convergence measures, the mixing residual, the causa
 rank 0 writes the file:
 
 .. literalinclude:: hubbard.py
-  :lines: 41-48
+  :lines: 41-49
 
 Let us plot the spectral function of the local lattice Green's function:
 

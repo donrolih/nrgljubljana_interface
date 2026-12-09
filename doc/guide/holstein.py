@@ -30,7 +30,6 @@ S.solve(**sp)
 with HDFArchive("holstein_solution.h5", 'w') as arch:
     arch["A_w"] = S.A_w
     arch["G_w"] = S.G_w
-    arch["F_w"] = S.F_w
     arch["Sigma_w"] = S.Sigma_w
     arch["expv"] = S.expv
 
