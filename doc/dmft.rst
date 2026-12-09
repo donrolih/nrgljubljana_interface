@@ -130,7 +130,7 @@ into the Hamiltonian of each twist,
 .. code-block:: mathematica
 
    Heps = eps1 number[d[]];
-   Hloc = ...;                   (* from h_loc; empty when h_loc is not given *)
+   Hloc = (-0.1) number[d[]];    (* from h_loc; 0 when h_loc is not given *)
    H = H0 + Heps + Hloc + Hint + Hc;
 
 and both are one-body terms: they enter :math:`G_0` and neither enters Σ, since the operators of the self-energy are
