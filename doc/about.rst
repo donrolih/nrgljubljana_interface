@@ -4,13 +4,13 @@ About nrgljubljana_interface
 ****************************
 
 nrgljubljana_interface provides a C++ and Python
-interfaces between "NRG Ljubljana" numerical
-renormalization group code and TRIQS. It is
-based on problem template files and does not
-require Mathematica during computation.
-Mathematica is only required for generating new
-template files for custom Hamiltonians and
-symmetry types.
+interface between the "NRG Ljubljana" numerical
+renormalization group code and TRIQS. The impurity
+problem is a model written in the language of
+NRG Ljubljana's ``nrginit++``: a few lines that
+state the Hamiltonian, the symmetry type and the
+operators (see :ref:`defining_models`). Mathematica
+is not required.
 
 Written and maintained by R. Žitko and N. Wentzell.
 

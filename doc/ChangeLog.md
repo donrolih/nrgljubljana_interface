@@ -2,6 +2,64 @@
 
 # Changelog
 
+## Unreleased
+
+The interface calls NRG Ljubljana in process, through its workflow library, instead of the scripts and the
+command-line tools of a template. The impurity problem is a model written in the language of NRG Ljubljana's
+`nrginit++`; the templates are removed (the last commit with them is tagged `templates-final`). A DMFT layer
+(causality, self-energy, lattices, mixing, chemical potential, convergence and a loop driver) is added in C++, with
+Python bindings. The most notable changes are:
+
+### Breaking changes
+* `model=` takes a shipped model (`SIAM`, `2orb-UJ`, `Holstein`), a directory with a `model.m`, or the path of a
+  `model.m`; `templatedir` and `NRGIF_TEMPLATE_DIR` are not read, `modeldir` and `NRGIF_MODEL_DIR` replace them
+* The construction fields `ops`, `specs`, `specd`, `spect`, `specq`, `specot`, `specchit`, `specv3`, `polarized`,
+  `pol2x2`, `rungs` and `params` are removed: what a solve needs is derived from the model and the symmetry type
+* No `gf_struct` at construction: the block structure follows from the model and the symmetry type
+  (`S.gf_struct`); `block_names` renames blocks
+* The templates `CLEAN` and `2orb-UJt` are gone; `Holstein/Nph=10` is `Holstein`, with the phonon cutoff as the
+  model parameter `Nph`
+* Every parameter a model uses must be given in `model_parameters`; a missing one is named in the error
+* In a DMFT loop the impurity level comes through the solve parameter `h_loc` (the loop sets it to the on-site
+  energy minus μ), so loop scripts pass the model's level as 0 (`"eps1": 0`)
+* The expectation values of the Hartree term of Σ are `SigmaHartree_<orbital>` (`SigmaHartree_<orbital>_<orbital>`
+  and its `_im` part for an off-diagonal element; `_u`, `_d` appended in QSZ) instead of `SigmaHartree`
+* A solver, result or checkpoint stored before this release is refused when read
+
+### Solver
+* No Mathematica, Perl or external NRG Ljubljana executables at run time; NRG Ljubljana is built with the
+  interface (CPM), with all symmetry types
+* Solve options next to the solve parameters (`correlators`, `fdm`, `broaden`, `keep_bins`, `energies`, `z`,
+  `keep_workdir`); `S.last_result()` holds the raw data of each twist and the averages, and can be stored in HDF5
+  (`without_bins()` for a smaller file)
+* `broaden(result, ...)` and `S.broaden(...)` broaden stored bins again with other parameters
+* `S.discretize`, `S.solve_chain` and `S.process`: the steps of a solve as separate calls, so that a chain or a
+  twist can be solved in another process; any twist value `z`
+* `h_loc`: a one-body term per block, from outside the model (complex terms give a complex run)
+* Models with several impurity orbitals, also side-coupled ones; G, F_l, F_r, I and Σ of every block element,
+  chi_NN of every pair of orbitals and chi_SS (QS, QSZ)
+* `Solver(..., mpi=False)` makes no MPI calls, so that different ranks can solve different problems
+
+### DMFT layer (`nrgljubljana_interface.dmft`)
+* Causal projection of Δ and Σ, the self-energy from the auxiliary correlators (`Sigma_IFG`, `Sigma_FG`),
+  `impurity_gf`, `occupancy`, `spectral_weight`, `spectral_distance`, `hilbert_transform`
+* Lattices: `BetheLattice`, `TabulatedLattice`, `CallableLattice`
+* Mixing of Γ = −Im Δ: `LinearMixer`, `BroydenMixer`; chemical-potential control `MuControl`; `Convergence`
+* `DMFTLoop`: the loop driver, with `stats.dat`, a checkpoint and history in HDF5, and `resume`; under MPI
+
+### Fixes
+* QSZ with a spin-dependent Δ: the templates coupled both spins through Γ of spin up, so every earlier QSZ result
+  with Δ_up ≠ Δ_dn was wrong
+* A short chain is no longer cut by the discretization (`xmax`), which changed the hoppings of very short runs
+* A twist no longer inherits `xmax` and the other resolved parameters from an earlier twist or solve
+* `hilbert_transform_elementwise` recursed infinitely
+
+### Documentation
+* New pages: the DMFT layer and the impurity level, solve options and results, defining a model, one page per
+  shipped model; the guide scripts rewritten on the models and the DMFT layer
+* `adding_models` and the template files of the guide removed
+
+
 ## Version 4.0.1
 
 nrgljubljana_interface version 4.0.1 is a patch release that pins the c2py build

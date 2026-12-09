@@ -3,16 +3,18 @@
 Temporary files
 ===============
 
-The code uses file-based inter-process communication to interface with the NRG Ljubljana code ("temporary files").
-In addition, the NRG Ljubljana code itself stores temporary files during the calculation: in the first NRG sweep it stores
-all eigenvalues and eigenvectors, then it calculates all the density matrices, which are then being read during
-the second NRG sweep ("working directory"). Both default to the current directory, but can be configured using
-environment variables NRG_TEMPDIR and NRG_WORKDIR. It is recommended that the first points to a fast storage
-system (/dev/shm shared memory filesystem is perfectly adapted for this purpose, since in TEMPDIR we store small
-files but we perform quite intensive I/O during the "instantiation" step of the calculation). The second should
-point to a file system with sufficient storage space and ample bandwidth, i.e. either local or global
-scratch storage. The storage space requirement for TEMPDIR can be estimated from the memory use at the NRG
-steps with the largest number of retained states: this number should be multiplied by a factor of 20-30. (This
-is only a rough estimate, YMMV.)
+A solve writes two kinds of files:
 
-The temporary directory is removed after the results are read, unless the solve option ``keep_workdir`` is set.
+- **The run directory** (``NRG_TEMPDIR``): a directory ``nrg_tempdir_XXXXXX`` with the log of the discretization and
+  one subdirectory per twist, holding its calculation (``model.m``, ``modeloperators.m``, ``chain.dat``, ``param``,
+  ``data``), the logs of the seed and of NRG Ljubljana, and the spectral bins and expectation values it produced. These
+  files are small. Under MPI every rank reads the results of all twists, so the run directory must be on a file
+  system that all ranks see.
+- **The working directory** (``NRG_WORKDIR``): NRG Ljubljana stores the eigenvalues and eigenvectors of the first NRG
+  sweep and the density matrices, which the second sweep reads. These files are large and are written and read at
+  every step; ``NRG_WORKDIR`` should point to a file system with enough space and bandwidth, such as local or
+  global scratch storage. The space needed can be estimated from the memory used at the NRG steps with the largest
+  number of retained states, multiplied by a factor of 20-30 (a rough estimate).
+
+Both default to the current directory. The run directory is removed after the results are read, unless the solve
+option ``keep_workdir`` is set; its path is given in the error message when a solve fails.
