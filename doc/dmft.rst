@@ -6,7 +6,7 @@ The DMFT layer
 The package ``nrgljubljana_interface.dmft`` holds the pieces of a DMFT calculation with the NRG solver: functions
 on retarded Green's functions, lattices, the loop controls, and a loop that combines them. The numerics are in C++;
 the Python names are listed below. All Green's functions are ``BlockGf`` on the solver's logarithmic mesh, in the
-block structure of the template; constant block matrices (on-site energies, Hartree self-energies, occupancies) are
+block structure of the model; constant block matrices (on-site energies, Hartree self-energies, occupancies) are
 lists of matrices in the block order.
 
 Functions
@@ -46,10 +46,11 @@ mu)`` returns the local Green's function and the hybridization :math:`\Delta = G
 The loop
 --------
 
-``DMFTLoop(solver, lattice, mixer, convergence, mu_control=None, **kw)`` runs the iteration: the impurity levels
-from ⟨h⟩ − μ, the solve, Σ made causal, μ from the μ control, the new Δ from the lattice, the convergence test, and
-the mixing of Γ. The keyword arguments are those of ``Solver.solve`` (without the impurity levels) and
-``Gamma_floor``, ``Sigma_floor``, ``run_dir``, ``keep_history``. :ref:`hubbard` is a complete example.
+``DMFTLoop(solver, lattice, mixer, convergence, mu_control=None, **kw)`` runs the iteration: ``h_loc`` set to
+⟨h⟩ − μ, the solve, Σ made causal, μ from the μ control, the new Δ from the lattice, the convergence test, and the
+mixing of Γ. The keyword arguments are those of ``Solver.solve`` and ``Gamma_floor``, ``Sigma_floor``, ``run_dir``,
+``keep_history``. ``h_loc`` is not among them, since the loop sets it; the levels of the model (``eps1``, ...) are
+passed as 0, or the level would be counted twice. :ref:`hubbard` is a complete example.
 
 - ``LinearMixer(alpha)`` mixes Γ.
 - ``MuControl(goal=..., maxdx=..., under=...)`` adjusts μ towards the filling ``goal`` with Σ held fixed; without a
@@ -63,7 +64,7 @@ iteration and returns its ``StepResultT``, ``loop.run(max_steps=0)`` runs until 
 
 With a run directory, rank 0 writes ``stats.dat`` (one line per iteration), ``checkpoint.h5`` (the latest
 iteration, replaced atomically) and ``history.h5`` (all iterations). ``loop.resume(run_dir)`` continues from the
-checkpoint; it checks that the parameters, the lattice, the mixer, the template and the mesh are those of the
+checkpoint; it checks that the parameters, the lattice, the mixer, the model and the mesh are those of the
 checkpoint, and names each difference (``allow_changes=True`` continues with the new ones).
 ``loop.initialize_from(run_dir)`` starts a new run from the Δ and μ of another run.
 
@@ -83,7 +84,7 @@ The same steps can be written in Python, for full control of each one:
    S = Solver(model="SIAM", symtype="QS", mesh_min=1e-7, mesh_max=40.0, mesh_ratio=1.01)
    lattice = TabulatedLattice(TabulatedLattice.read_dos("DOS.dat"))
    mu_control, mixer = MuControl(goal=goal), LinearMixer(0.5)
-   h = lattice.onsite_energy([("imp", 1)])            # ⟨h⟩ per block
+   h = lattice.onsite_energy(S.gf_struct)             # ⟨h⟩ per block, in the block order
 
    mu = 0.51
    Sigma = S.Sigma_w.copy()
@@ -92,7 +93,8 @@ The same steps can be written in Python, for full control of each one:
    Delta, projection = hybridization_from_Gamma(spectral_part(Delta_out), h, 1e-6)
    for iteration in range(1, 51):
        S.Delta_w << Delta
-       S.solve(T=T, Lambda=2.0, Nz=4, keep=2000, model_parameters={"U1": U, "eps1": h[0][0, 0].real - mu})
+       h_loc = {name: h[b] - mu * np.eye(size) for b, (name, size) in enumerate(S.gf_struct)}
+       S.solve(T=T, Lambda=2.0, Nz=4, keep=2000, model_parameters={"U1": U, "eps1": 0}, h_loc=h_loc)
        Sigma, Sigma_projection = causal_projection(S.Sigma_w, 1e-12)
 
        adjusted = mu_control.adjust(MuInputT(Sigma=Sigma, mu=mu, T=T, degeneracy={"imp": 2}), lattice)
@@ -106,9 +108,54 @@ The same steps can be written in Python, for full control of each one:
        if distance < 1e-6 and abs(adjusted.filling - goal) < 1e-6:
            break
 
+``h_loc`` is ⟨h⟩ − μ, rebuilt from the current μ before each solve, as ``DMFTLoop`` does; ``eps1`` stays 0 (see
+:ref:`dmft_level`).
+
 ``lattice.self_consistency(Sigma, mu)`` returns the local Green's function and Δ at that μ; here the G_loc at the
 next μ is the one compared in the next iteration. ``mixer.mix_hybridization`` mixes Γ = −Im Δ of Δ and Δ_out and
 rebuilds the next Δ (``mixed.Delta_mix``), with the report of the mixer (``mixed.report``) and of the causal
 projection (``mixed.projection``); with a mixer that moves μ it also gives ``mixed.mu_next``, and takes ``mu``,
 ``filling`` and ``goal``. ``spectral_distance`` returns the distance of each matrix element (``elements``) and the
 largest (``max``).
+
+.. _dmft_level:
+
+The impurity level
+------------------
+
+The one-body term of the impurity, its level ⟨h⟩ − μ in a DMFT iteration, can be given in two places: in the model's
+``Heps`` through a model parameter such as ``eps1``, or in the solve parameter ``h_loc``. The interface writes both
+into the Hamiltonian of each twist,
+
+.. code-block:: mathematica
+
+   Heps = eps1 number[d[]];
+   Hloc = ...;                   (* from h_loc; empty when h_loc is not given *)
+   H = H0 + Heps + Hloc + Hint + Hc;
+
+and both are one-body terms: they enter :math:`G_0` and neither enters Σ, since the operators of the self-energy are
+commutators with ``Hint`` alone. A solve with ``eps1`` = ⟨h⟩ − μ and no ``h_loc`` therefore gives the same G and Σ as
+one with ``eps1 = 0`` and ``h_loc`` = ⟨h⟩ − μ. What matters is that only one of the two carries the level; with both,
+it is counted twice.
+
+``DMFTLoop`` uses ``h_loc``: before each solve it sets ``h_loc`` to ⟨h⟩ − μ at the current μ, and it refuses an
+``h_loc`` among its keyword arguments. The model's own levels are passed as 0, ``model_parameters={"U1": U, "eps1":
+0}``, in every iteration; they cannot be left out, since the model uses them (a parameter the model uses and
+``model_parameters`` does not give is an error naming it). A loop written with explicit calls may do either:
+
+.. code-block:: python
+
+   # the level in h_loc, as DMFTLoop does; eps1 stays 0
+   h_loc = {name: h[b] - mu * np.eye(size) for b, (name, size) in enumerate(S.gf_struct)}
+   S.solve(..., model_parameters={"U1": U, "eps1": 0}, h_loc=h_loc)
+
+   # the level in the model parameter; no h_loc, so Hloc is empty
+   S.solve(..., model_parameters={"U1": U, "eps1": h[0][0, 0].real - mu})
+
+``h_loc`` is the general form: it works for any model without knowing the names of its parameters, and it takes
+whole matrices, so several orbitals and the off-diagonal terms of ⟨h⟩ (a hopping between orbitals). The model
+parameter fits a model whose level is one number.
+
+A model written for DMFT only may leave out ``Heps`` (for example ``def1ch[1]; Hint = U1 hubbard[d[]];``); then it
+has no level parameter, and ``h_loc`` is its only level. The shipped models keep ``eps1``, ``eps2`` and ``B1`` so that
+a single solve outside a loop can set the level by name.

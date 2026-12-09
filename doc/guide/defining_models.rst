@@ -1,93 +1,160 @@
 .. _defining_models:
 
-Generating new templates for custom models
-==========================================
+Defining models
+===============
 
-Here we discuss how to add new models to the template library.
-As an example, we consider the case of two-orbital impurity model
-(model ``2orb-UJ``) that comes predefined in the library of default templates.
-The files are located in the directory ``templates/2orb-UJ/QS``.
-
-The model is defined in ``2orb-UJ.m``:
-
-.. literalinclude:: 2orb-UJ.m
+An impurity model is a file ``model.m`` in the language of ``nrginit++``, the model generator of NRG Ljubljana
+(based on sneg_). The interface reads the model, finds its impurity orbitals and builds everything else: the block
+structure, the operators, the correlators, the NRG input of each twist. Nothing has to be generated in advance, and
+Mathematica is not needed.
 
 .. _sneg: http://nrgljubljana.ijs.si/sneg
 
-The first line declares that this is a two-channel problem with two impurity orbitals.
-The second line defines how we label the impurity orbitals. Here we choose consecutively
-numbered ``d[1]`` and ``d[2]``. The main part of the file then defines various parts
-of the Hamiltonian, making use of sneg_ function
-calls such as ``number``, ``Hubbard``, ``spinspin``, etc. Finally, in the last two lines
-we define the auxiliary operators which are used in the "self-energy trick" to obtain
-a high-quality estimate for the self-energy. They are obtained by taking the commutator
-between the particle creation/annihilation operators and the interacting part of the
-Hamiltonian.
+What a model states
+-------------------
 
-The input file to NRG template generator is ``param``:
+A model states three things:
 
-.. literalinclude:: param
+- the band, with ``def1ch[n]`` ... ``def4ch[n]``: K = 1 ... 4 channels and n impurity orbitals;
+- the impurity orbitals: ``impuritybasis = {d[1], ..., d[n]}``, or without it ``d[]`` (and ``a[]`` for n = 2);
+- ``Hint``: everything at the impurity that is not a one-body fermion term, that is the interaction, phonons or
+  local spins. Parameters stay symbolic; their values are the ``model_parameters`` of the solve.
 
-Here we declare all parameters (although the values need not be given), instruct
-``nrginit`` to generate a template file ``data.in`` rather than a specific instantiation
-``data``, define the symmetry type (here ``QS``), and list all operators of interest.
-The last line is mandatory for generating NRGLjubljana_interface template; it instructs
-the code to generate Hamiltonians which are not scaled in terms of the initial energy
-scale of the problem, as is customarily done in NRG calculations.
+Optionally, ``Heps`` holds the model's own one-body terms (levels, a magnetic field, a hopping between orbitals),
+again with symbolic parameters.
 
-The operators of interest are defined in ``modeloperators.m``:
+A model does not set ``H``; a model that does is refused. The interface assembles the Hamiltonian as
 
-.. literalinclude:: modeloperators.m
+.. code-block:: mathematica
 
-Here we again make use of sneg functions, as well as of high-level functions defined
-in ``initial.m`` which is part of the ``nrginit`` Mathematica code.
+   H = H0 + Heps + Hloc + Hint + Hc;
 
-The template files are then obtained by running ``nrginit``. This will generate
-``data.in``, ``ham_*`` and ``op.*`` template files. The log file with some details about
-the generation process is saved as ``mmalog``.
+where ``H0`` and ``Hc`` are the first site of the Wilson chain and the hybridization, both from the discretized Δ,
+and ``Hloc`` is written from ``h_loc`` (below). Everything else of the ``nrginit++`` language may be used.
 
-The main template ``data.in`` is lengthy and we show only a small chunk:
+Example: two orbitals
+---------------------
 
-.. literalinclude:: data.in_excerpt
+The shipped model ``2orb-UJ``, two orbitals each coupled to its own channel, with Hubbard U on each, an
+inter-orbital density interaction and a Hund's coupling:
 
-The ``ham_*`` contain the symbolic expressions for the Hamiltonian matrices in various invariant subspaces.
-For instance, in the half-filled :math:`Q=0` spin triplet :math:`(2S+1)=3` subspace,
-we have ``ham_0.3``:
+.. literalinclude:: ../../models/2orb-UJ/model.m
+   :language: mathematica
 
-.. literalinclude:: ham_0.3
+``def2ch[2]`` declares two channels and two orbitals; ``impuritybasis`` names the orbitals ``d[1]`` and ``d[2]``, and
+orbital k couples to channel k. ``Heps`` holds the levels, ``Hint`` the interaction, written with the sneg_ functions
+``number``, ``hubbard``, ``nc`` and ``spinspin``. The parameters ``eps1``, ``eps2``, ``U1``, ``U2``, ``U12``, ``J12``
+are set at the solve::
 
-In a similar fashion, ``op.*`` files contain the symbolic forms of the operators. For instance
-one part of the auxiliary operator ``self_d2`` takes the following form:
+    S = Solver(model="2orb-UJ", symtype="QS")
+    S.solve(..., model_parameters={"U1": 1.0, "U2": 1.0, "U12": 0.5, "J12": 0.2, "eps1": -0.5, "eps2": -0.5})
 
-.. literalinclude:: op.self_d2_0.3_-1.4
+A model parameter the model does not use is refused, so a misspelled name is an error.
 
-The template is described for the solver in ``manifest``, the only file written by hand:
+One-body terms: ``Heps`` and ``h_loc``
+--------------------------------------
 
-.. literalinclude:: manifest
+The one-body part of the impurity can come from two places:
 
-- ``[template]``: model, symmetry type, channels and operators (checked against ``data.in``), and the model
-  parameters the template requires.
-- ``[structure]``: block structure of G (``gf``) and Δ (``delta``, default: as ``gf``); ``degeneracy`` of each block.
-- ``[bath]``: the Δ element of each bath channel.
-- ``[correlators]``: each element of a correlator (G, F_l, F_r, I, chi_NN, ...) and the NRG correlator that gives
-  it; the spectrum type is taken from ``data.in``.
-- ``[hartree]``: the expectation value giving the Hartree term of each element, or 0.
-- ``[levels]``: the model parameter of each level.
+- ``Heps`` in the model, in the model's parameters;
+- ``h_loc``, a solve parameter: one matrix per block, ``h_loc[block][i, j]`` the coefficient of
+  :math:`d_i^\dagger d_j`. It is written as ``Hloc``, zero for a block not given.
 
-Finally, NRGLjubljana_interface requires a number of initialization and wrapper scripts.
-The first, ``prepare``, simply copies the required files to the temporary working directory:
+Both enter the non-interacting Green's function, :math:`G_0^{-1} = \omega - h - \Delta(\omega)`, and neither enters
+the self-energy: the auxiliary operators of the self-energy trick are commutators with ``Hint`` alone. The DMFT loop
+sets ``h_loc`` to the lattice's local term minus μ in every iteration, so in a DMFT script the model's own levels are
+zero (``eps1=0``); a level in both places would be counted twice. :ref:`dmft_level` compares the two forms in a DMFT
+iteration.
 
-.. literalinclude:: prepare
+A one-body term inside ``Hint`` still gives the exact Σ (its static part is in the Hartree term, the rest cancels),
+but less accurately, since the cancellation is only approximate with broadened spectra. The interface cannot detect
+such a term. A simple check is a solve at U = 0: Σ must vanish there.
 
-The second performs the discretization:
+The exception is ``symtype="ISO"``, where a level would break the isospin symmetry: ``h_loc`` must be zero and
+``Hint`` holds the whole impurity term (see ``models/SIAM/ISO/model.m``).
 
-.. literalinclude:: discretize
+Coupled and side-coupled orbitals
+---------------------------------
 
-Then comes the most complex one which instantiates the input file for NRG calculation, numerical-valued ``data``,
-from the symbolic-expression template ``data.in``:
+With ``defKch[n]`` the first K orbitals couple to channels 1 ... K, in order; the other n − K orbitals are
+side-coupled, they couple only to other impurity orbitals. A dot side-coupled to the SIAM:
 
-.. literalinclude:: instantiate
+.. code-block:: mathematica
 
-This script, in turn, calls another one that calculates the Wilson chain coefficients:
+   def1ch[2];
+   Hint = U1 hubbard[d[]] + Ua hubbard[a[]];
 
-.. literalinclude:: wilson
+``def1ch[2]`` names the orbitals ``d[]`` (coupled) and ``a[]`` (side-coupled). The levels and the hopping t between
+them are a one-body term, here in ``h_loc``::
+
+    S = Solver(model="side.m", symtype="QS")
+    S.Delta_w['imp'][0, 0] << ...   # the bath of d; the other elements of Delta_w stay zero
+    S.solve(..., model_parameters={"U1": 0.5, "Ua": 0.3},
+            h_loc={"imp": np.array([[eps_d, t], [t, eps_a]])})
+
+``Delta_w`` has the rows and columns of every orbital, but those of a side-coupled orbital must be zero; a nonzero
+element is refused, never dropped.
+
+Block structure
+---------------
+
+The blocks of G, Σ and Δ follow from the symmetry type and the n orbitals:
+
+=============  ==================  ========  =============================
+``symtype``    blocks              size      components
+=============  ==================  ========  =============================
+``QS``         ``imp``             n         :math:`d_i`, both spins
+``ISO``        ``imp``             n         :math:`d_i`, both spins
+``QSZ``        ``up``, ``dn``      n each    :math:`d_{i\uparrow}`, :math:`d_{i\downarrow}`
+=============  ==================  ========  =============================
+
+Blocks are renamed at construction, ``Solver(..., block_names={"imp": "up_0"})``; ``S.gf_struct`` shows the
+structure.
+
+Operators and results
+---------------------
+
+For each orbital the interface defines its operators; their names carry the orbital's label, ``d[]`` gives ``A_d``
+and ``d[1]`` gives ``A_d1`` (written x below):
+
+- ``A_x`` and ``self_x``: the orbital and its commutator with ``Hint``, for G and Σ;
+- ``n_x`` and ``n_x^2``: occupancy and its square, as expectation values;
+- in ``QS`` ``sigma_x``, for χ_SS; in ``QSZ`` ``SZx``, ``n_x_u``, ``n_x_d``;
+- ``hop0``, the hopping from ``d[]`` to the first site of its chain, when the first orbital is ``d[]``;
+- ``SigmaHartree_x`` and ``SigmaHartree_x_y``, the Hartree term of each element of a block.
+
+The solve returns G, F_l, F_r, I, Σ and Σ_H for every element of every block, χ_NN for every pair of orbitals, and
+χ_SS (in ``QS`` and ``QSZ``). Expectation values are in ``S.expv``.
+
+Further operators come from a file ``modeloperators.m`` next to the model, written with the functions of
+``nrginit++``; each operator it defines is an expectation value in ``S.expv``. ``2orb-UJ`` adds two:
+
+.. literalinclude:: ../../models/2orb-UJ/modeloperators.m
+   :language: mathematica
+
+Where models are found
+----------------------
+
+``model`` takes:
+
+- a name, looked up in ``modeldir``, otherwise in ``$NRGIF_MODEL_DIR``, otherwise among the installed models
+  (``SIAM``, ``2orb-UJ``, ``Holstein``);
+- the path of a directory with ``model.m`` and optionally ``modeloperators.m``;
+- the path of a file ending in ``.m``, with a ``modeloperators.m`` next to it used if present.
+
+In a directory, a subdirectory named after a symmetry type may replace either file for that type: the shipped
+``SIAM`` has ``SIAM/ISO/model.m`` and ``SIAM/QSZ/model.m``. The shipped models are directories of this kind, in
+``models/`` of the source; copying one is a good start for a new model.
+
+What the interface writes
+-------------------------
+
+For each twist, the interface writes a calculation directory with
+
+- ``model.m``: the model, then ``Hloc`` from ``h_loc`` and the assembled ``H``;
+- ``modeloperators.m``: the model's operators and those of the interface;
+- ``param``: the NRG parameters, the selected operators and spectra, and the model parameters;
+- ``chain.dat``: the Wilson chain of the twist.
+
+These are removed after the solve; with the solve option ``keep_workdir=True`` they are kept (see
+:ref:`temporary`), which is the place to look when a model does not behave as expected.

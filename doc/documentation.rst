@@ -22,16 +22,15 @@ DMFT
 
    dmft
 
-Model templates
----------------
+Models
+------
 
 .. toctree::
    :maxdepth: 1
 
-   templates/SIAM_QS
-   templates/SIAM_QSZ
-   templates/Holstein_QS
-   templates/2orb-UJ_QS
+   models/SIAM
+   models/Holstein
+   models/2orb-UJ
    guide/defining_models
 
 Miscelaneous
