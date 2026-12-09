@@ -420,15 +420,28 @@ TEST(Seed, Models) {
   }
 }
 
-// An unbound parameter is NRG Ljubljana's error, with the twist named
+// A parameter of the model that model_parameters does not give is named, with NRG Ljubljana's error and the twist
 TEST(Seed, UnboundParameter) {
   auto S     = make_solver("SIAM", "QS");
   auto const e = error_of([&] { S.solve_chain(test_chain(S.chain_modes()), params({{"eps1", -0.25}})); });
   EXPECT_TRUE(contains(e, "the seed of the twist z=1")) << e;
+  EXPECT_TRUE(contains(e, "SIAM/model.m uses the parameter U1, which model_parameters does not give")) << e;
   EXPECT_TRUE(contains(e, "Unresolved symbol U1")) << e;
   auto const at = e.find("(the files are in ");
   ASSERT_NE(at, std::string::npos) << e;
   fs::remove_all(e.substr(at + 18, e.find(')', at) - at - 18));
+}
+
+// Only an unresolved symbol of the model's files that is not given is explained
+TEST(Seed, ExplainedError) {
+  models::model_files_t const files{"/m/model.m", "def1ch[1];\nHeps = eps1 number[d[]];\nHint = U1 hubbard[d[]];\n",
+                                    "mtSingletOp[\"x\", g2 number[d[]]];\n"};
+  EXPECT_EQ(explain_seed_error("model.m:2:8: Unresolved symbol eps1", files, {{"U1", 1}}),
+            "the model /m/model.m uses the parameter eps1, which model_parameters does not give (model.m:2:8: Unresolved symbol eps1)");
+  EXPECT_TRUE(contains(explain_seed_error("modeloperators.m:1:20: Unresolved symbol g2", files, {}), "uses the parameter g2,"));
+  EXPECT_EQ(explain_seed_error("x: Unresolved symbol eps", files, {}), "x: Unresolved symbol eps");
+  EXPECT_EQ(explain_seed_error("x: Unresolved symbol eps1", files, {{"eps1", 0}}), "x: Unresolved symbol eps1");
+  EXPECT_EQ(explain_seed_error("something else", files, {}), "something else");
 }
 
 MAKE_MAIN

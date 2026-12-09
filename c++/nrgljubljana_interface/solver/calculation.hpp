@@ -89,6 +89,11 @@ namespace nrgljubljana_interface {
   /// Throws std::invalid_argument if the model assigns H, or if a model parameter is named by neither of its files
   void check_model_files(models::model_files_t const &files, std::map<std::string, double> const &model_parameters);
 
+  /// An error of the seed, explained when it is an unresolved symbol that the model's files name and model_parameters
+  /// does not give; otherwise the message as it is
+  std::string explain_seed_error(std::string const &message, models::model_files_t const &files,
+                                 std::map<std::string, double> const &model_parameters);
+
   /// The texts of a calculation directory
   struct calculation_files_t {
     std::string model, operators, param;

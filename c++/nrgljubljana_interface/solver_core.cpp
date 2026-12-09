@@ -515,7 +515,10 @@ namespace nrgljubljana_interface {
     write_calculation(dir, files, chain.chain);
     try {
       nrg::generate_seed(dir, log("seed.log"));
-    } catch (std::exception const &e) { throw std::runtime_error("the seed of the twist z=" + number(chain.chain.z) + ": " + e.what()); }
+    } catch (std::exception const &e) {
+      throw std::runtime_error("the seed of the twist z=" + number(chain.chain.z) + ": "
+                               + explain_seed_error(e.what(), model_files_, last_solve_params->model_parameters));
+    }
     try {
       char const *workdir_env = std::getenv("NRG_WORKDIR");
       auto const scratch      = workdir_env ? fs::absolute(workdir_env).string() : dir;

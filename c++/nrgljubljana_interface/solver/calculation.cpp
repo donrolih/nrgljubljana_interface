@@ -316,6 +316,17 @@ namespace nrgljubljana_interface {
                                     + " (one-body terms from outside the model are given with h_loc)");
   }
 
+  std::string explain_seed_error(std::string const &message, models::model_files_t const &files,
+                                 std::map<std::string, double> const &model_parameters) {
+    std::regex const r(R"(Unresolved symbol ([A-Za-z$][A-Za-z0-9$]*))");
+    std::smatch m;
+    if (not std::regex_search(message, m, r)) return message;
+    auto const symbol = m[1].str();
+    bool const named  = names_symbol(files.model_text, symbol) or (files.operators_text and names_symbol(*files.operators_text, symbol));
+    if (not named or model_parameters.contains(symbol)) return message;
+    return "the model " + files.model_file + " uses the parameter " + symbol + ", which model_parameters does not give (" + message + ")";
+  }
+
   calculation_files_t calculation_files(models::model_files_t const &files, models::block_structure_t const &blocks,
                                         std::vector<std::string> const &orbitals, std::string const &symtype, h_loc_t const &h_loc,
                                         std::string const &param) {
