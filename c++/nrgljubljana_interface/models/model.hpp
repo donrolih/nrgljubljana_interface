@@ -5,6 +5,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -57,9 +58,18 @@ namespace nrgljubljana_interface::models {
 
   using block_structure_t = std::vector<block_t>;
 
-  /// The blocks of a symmetry type for a model with the given number of impurity orbitals: QS and ISO one block imp
-  /// (degeneracy 2), QSZ the blocks up and dn. Throws std::invalid_argument for another symmetry type or no orbital.
+  /**
+   * The blocks of a symmetry type for a model with n impurity orbitals, spin-major:
+   *  - QS, ISO: imp, the n orbitals for both spins (degeneracy 2);
+   *  - QSZ: up and dn, the n orbitals of one spin each;
+   *  - U1: ud, the n orbitals spin up, then the n orbitals spin down;
+   *  - SPSU2, SPU1: nambu, the spinor (d_1↑, ..., d_n↑, d_1↓†, ..., d_n↓†), the n particle then the n hole components.
+   * Throws std::invalid_argument for another symmetry type or no orbital.
+   */
   block_structure_t block_structure(std::string const &symtype, long orbitals);
+
+  /// Whether the solver solves models of the symmetry type (the others have only their blocks)
+  bool solvable(std::string const &symtype);
 
   /// The blocks with the names of block_names (default name to new name). Throws std::invalid_argument if a name
   /// is not a block, a new name is empty, or two blocks get the same name.
@@ -71,6 +81,12 @@ namespace nrgljubljana_interface::models {
   /// Degeneracy of each block, by name
   std::map<std::string, long> degeneracy(block_structure_t const &blocks);
 
+  /// Each component of a block as (orbital label, spin, kind): spin up, dn or both, kind particle or hole
+  using component_labels_t = std::map<std::string, std::vector<std::tuple<std::string, std::string, std::string>>>;
+
+  /// The components of each block, with labels[k] the label of orbital k (d, a, d1, ...)
+  component_labels_t component_labels(block_structure_t const &blocks, std::vector<std::string> const &labels);
+
   /// A mode of the Wilson chain: the block component of G it couples to
   struct chain_mode_t {
     std::string block;
@@ -81,8 +97,10 @@ namespace nrgljubljana_interface::models {
   /**
    * The modes of the chain of a model with channels bath-coupled orbitals (the orbitals 0..channels-1; the others are
    * side-coupled): one per component of a bath-coupled orbital, ordered by orbital and, within an orbital, up before
-   * down. QS and ISO: mode k is imp[k]; QSZ: mode 2k is up[k], mode 2k+1 is dn[k]. Throws std::invalid_argument if
-   * channels is not between 1 and the number of orbitals.
+   * down. QS and ISO: mode k is imp[k]; QSZ: mode 2k is up[k], mode 2k+1 is dn[k]; U1: mode 2k is ud[k], mode 2k+1
+   * is ud[n+k]; SPSU2, SPU1: mode 2k is the particle nambu[k], mode 2k+1 the hole nambu[n+k], the (particle, hole)
+   * channels of the nambu gauge. Throws std::invalid_argument if channels is not between 1 and the number of
+   * orbitals.
    */
   std::vector<chain_mode_t> mode_map(block_structure_t const &blocks, long channels);
 

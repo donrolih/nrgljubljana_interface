@@ -206,6 +206,7 @@ namespace nrgljubljana_interface {
       for (auto const &name : defined_operators(*operators_text))
         if (std::find(t.ops.begin(), t.ops.end(), name) == t.ops.end()) t.ops.push_back(name);
     t.hartree = io.hartree;
+    if (not models::solvable(symtype)) return t;
 
     auto const entry = [](block_element_t const &e, std::string const &op1, std::string const &op2, std::string const &suffix,
                           std::string const &type) {

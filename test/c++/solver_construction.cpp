@@ -12,6 +12,7 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace nrgljubljana_interface;
@@ -153,8 +154,38 @@ TEST(SolverConstruction, BlockNames) {
 TEST(SolverConstruction, Refused) {
   auto e = error_of([] { make_solver("NoSuchModel", "QS"); });
   EXPECT_TRUE(contains(e, "no model directory")) << e;
-  e = error_of([] { make_solver("SIAM", "U1"); });
-  EXPECT_TRUE(contains(e, "symtype=U1")) << e;
+  e = error_of([] { make_solver("SIAM", "P"); });
+  EXPECT_TRUE(contains(e, "symtype=P")) << e;
+}
+
+TEST(SolverConstruction, SpinMixingAndNambu) {
+  using labels_t = std::vector<std::tuple<std::string, std::string, std::string>>;
+  struct case_t {
+    std::string symtype;
+    gf_struct_t gf;
+    models::component_labels_t components;
+  };
+  std::vector<case_t> const cases = {
+     {"QS", {{"imp", 1}}, {{"imp", labels_t{{"d", "both", "particle"}}}}},
+     {"U1", {{"ud", 2}}, {{"ud", labels_t{{"d", "up", "particle"}, {"d", "dn", "particle"}}}}},
+     {"SPSU2", {{"nambu", 2}}, {{"nambu", labels_t{{"d", "up", "particle"}, {"d", "dn", "hole"}}}}},
+     {"SPU1", {{"nambu", 2}}, {{"nambu", labels_t{{"d", "up", "particle"}, {"d", "dn", "hole"}}}}},
+  };
+  for (auto const &c : cases) {
+    auto S = make_solver("SIAM", c.symtype);
+    EXPECT_EQ(S.gf_struct, c.gf) << c.symtype;
+    EXPECT_EQ(S.Delta_w.block_names(), names(c.gf)) << c.symtype;
+    EXPECT_EQ(S.components(), c.components) << c.symtype;
+    if (c.symtype == "QS") continue;
+    EXPECT_EQ(S.degeneracy(), (std::map<std::string, long>{{c.gf[0].first, 1}})) << c.symtype;
+    EXPECT_EQ(S.chain_modes(), (std::vector<models::chain_mode_t>{{c.gf[0].first, 0}, {c.gf[0].first, 1}})) << c.symtype;
+    EXPECT_TRUE(S.correlator_table().correlators.empty()) << c.symtype;
+    auto const e = error_of([&] { S.solve(solve_params_t{}); });
+    EXPECT_TRUE(contains(e, "symtype=" + c.symtype + ": the solve is not implemented")) << e;
+  }
+  auto const renamed = make_solver("SIAM", "SPSU2", {{"nambu", "sc"}});
+  EXPECT_EQ(renamed.gf_struct, (gf_struct_t{{"sc", 2}}));
+  EXPECT_TRUE(renamed.components().contains("sc"));
 }
 
 TEST(SolverConstruction, ModelErrorFromNrgLjubljana) {

@@ -9,6 +9,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 
 using namespace nrgljubljana_interface::models;
 namespace fs = std::filesystem;
@@ -60,8 +61,44 @@ TEST(Models, BlockStructureQsz) {
   EXPECT_EQ(degeneracy(blocks), (std::map<std::string, long>{{"up", 1}, {"dn", 1}}));
 }
 
+TEST(Models, BlockStructureU1) {
+  auto const blocks = block_structure("U1", 2);
+  ASSERT_EQ(blocks.size(), 1u);
+  EXPECT_EQ(blocks[0], (block_t{"ud", 1, {{0, spin_t::up}, {1, spin_t::up}, {0, spin_t::down}, {1, spin_t::down}}}));
+  EXPECT_EQ(gf_struct(block_structure("U1", 1)), (gf_struct_t{{"ud", 2}}));
+  EXPECT_EQ(degeneracy(blocks), (std::map<std::string, long>{{"ud", 1}}));
+}
+
+TEST(Models, BlockStructureNambu) {
+  for (std::string symtype : {"SPSU2", "SPU1"}) {
+    auto const blocks = block_structure(symtype, 2);
+    ASSERT_EQ(blocks.size(), 1u);
+    EXPECT_EQ(blocks[0], (block_t{"nambu", 1, {{0, spin_t::up}, {1, spin_t::up}, {0, spin_t::down, true}, {1, spin_t::down, true}}}))
+       << symtype;
+    EXPECT_EQ(gf_struct(block_structure(symtype, 1)), (gf_struct_t{{"nambu", 2}})) << symtype;
+    EXPECT_EQ(degeneracy(blocks), (std::map<std::string, long>{{"nambu", 1}})) << symtype;
+  }
+}
+
+TEST(Models, Solvable) {
+  for (std::string symtype : {"QS", "QSZ", "ISO"}) EXPECT_TRUE(solvable(symtype)) << symtype;
+  for (std::string symtype : {"U1", "SPSU2", "SPU1", "P"}) EXPECT_FALSE(solvable(symtype)) << symtype;
+}
+
+TEST(Models, ComponentLabels) {
+  using labels_t = std::vector<std::tuple<std::string, std::string, std::string>>;
+  EXPECT_EQ(component_labels(block_structure("QS", 1), {"d"}), (component_labels_t{{"imp", labels_t{{"d", "both", "particle"}}}}));
+  EXPECT_EQ(component_labels(block_structure("QSZ", 1), {"d"}),
+            (component_labels_t{{"up", labels_t{{"d", "up", "particle"}}}, {"dn", labels_t{{"d", "dn", "particle"}}}}));
+  EXPECT_EQ(component_labels(block_structure("U1", 2), {"d1", "d2"}),
+            (component_labels_t{{"ud", labels_t{{"d1", "up", "particle"}, {"d2", "up", "particle"}, {"d1", "dn", "particle"}, {"d2", "dn", "particle"}}}}));
+  EXPECT_EQ(component_labels(renamed(block_structure("SPSU2", 2), {{"nambu", "sc"}}), {"d", "a"}),
+            (component_labels_t{{"sc", labels_t{{"d", "up", "particle"}, {"a", "up", "particle"}, {"d", "dn", "hole"}, {"a", "dn", "hole"}}}}));
+  EXPECT_NE(error_of([] { component_labels(block_structure("QS", 2), {"d"}); }).find("orbital 1 has no label"), std::string::npos);
+}
+
 TEST(Models, BlockStructureRefused) {
-  EXPECT_NE(error_of([] { block_structure("U1", 1); }).find("symtype=U1"), std::string::npos);
+  EXPECT_NE(error_of([] { block_structure("P", 1); }).find("symtype=P"), std::string::npos);
   EXPECT_NE(error_of([] { block_structure("QS", 0); }).find("at least one impurity orbital"), std::string::npos);
 }
 
@@ -81,6 +118,13 @@ TEST(Models, ModeMap) {
   }
   EXPECT_EQ(mode_map(block_structure("QSZ", 1), 1), (std::vector<chain_mode_t>{{"up", 0}, {"dn", 0}}));
   EXPECT_EQ(mode_map(block_structure("QSZ", 2), 2), (std::vector<chain_mode_t>{{"up", 0}, {"dn", 0}, {"up", 1}, {"dn", 1}}));
+  EXPECT_EQ(mode_map(block_structure("U1", 2), 2), (std::vector<chain_mode_t>{{"ud", 0}, {"ud", 2}, {"ud", 1}, {"ud", 3}}));
+  EXPECT_EQ(mode_map(block_structure("U1", 2), 1), (std::vector<chain_mode_t>{{"ud", 0}, {"ud", 2}}));
+  for (std::string symtype : {"SPSU2", "SPU1"}) {
+    EXPECT_EQ(mode_map(block_structure(symtype, 1), 1), (std::vector<chain_mode_t>{{"nambu", 0}, {"nambu", 1}})) << symtype;
+    EXPECT_EQ(mode_map(block_structure(symtype, 2), 2), (std::vector<chain_mode_t>{{"nambu", 0}, {"nambu", 2}, {"nambu", 1}, {"nambu", 3}}))
+       << symtype;
+  }
   // A side-coupled orbital (n = 2, K = 1) has no mode
   EXPECT_EQ(mode_map(block_structure("QS", 2), 1), (std::vector<chain_mode_t>{{"imp", 0}}));
   EXPECT_EQ(mode_map(block_structure("QSZ", 2), 1), (std::vector<chain_mode_t>{{"up", 0}, {"dn", 0}}));

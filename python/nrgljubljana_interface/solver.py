@@ -81,7 +81,8 @@ class Solver(SolverCore):
     Thin Python wrapper over the compiled
     :class:`~nrgljubljana_interface.solver_core.SolverCore`. Construct it with the model,
     symmetry type and frequency mesh (the block structure follows from the model and the
-    symmetry type: ``S.gf_struct``, ``S.degeneracy()``), assign the hybridization function
+    symmetry type: ``S.gf_struct``, ``S.degeneracy()``, and ``S.components()``, what each row and
+    column of a block is), assign the hybridization function
     ``S.Delta_w['imp'] << ...``, then call :meth:`solve` and read the results
     (``S.A_w``, ``S.G_w``, ``S.Sigma_w``, ...).
 

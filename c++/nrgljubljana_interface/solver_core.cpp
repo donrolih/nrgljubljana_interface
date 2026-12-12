@@ -295,7 +295,15 @@ namespace nrgljubljana_interface {
 
   void solver_core::solve(solve_params_t const &sp) { solve(sp, options_t{}); }
 
+  models::component_labels_t solver_core::components() const {
+    std::vector<std::string> labels;
+    for (auto const &o : description_.impurity_orbitals) labels.push_back(operator_suffix(o));
+    return models::component_labels(blocks_, labels);
+  }
+
   void solver_core::prepare(solve_params_t const &sp, options_t const &opts) {
+    if (not models::solvable(constr_params.symtype))
+      TRIQS_RUNTIME_ERROR << "symtype=" << constr_params.symtype << ": the solve is not implemented for this symmetry type";
     options = opts;
     try {
       validate_options(options, correlator_table_);

@@ -222,6 +222,16 @@ namespace nrgljubljana_interface {
     [[nodiscard]] std::map<std::string, long> degeneracy() const { return models::degeneracy(blocks_); }
 
     /**
+     * @brief The components of each block, in the order of its rows and columns.
+     *
+     * @details Each as (orbital, spin, kind): the orbital as the operator names label it (d, a, d1, ...), the spin up,
+     * dn, or both for a block that stands for both spins (degeneracy 2), and the kind particle, or hole for the
+     * creation-operator part of a Nambu spinor (d↓†). For example SIAM in SPSU2: {'nambu': [('d', 'up', 'particle'),
+     * ('d', 'dn', 'hole')]}.
+     */
+    [[nodiscard]] models::component_labels_t components() const;
+
+    /**
      * @brief Create a temporary working directory.
      *
      * @param tempdir_ Base directory in which to create the temporary directory; empty for $NRG_TEMPDIR if set,

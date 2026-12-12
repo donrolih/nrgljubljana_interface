@@ -68,7 +68,8 @@ namespace nrgljubljana_interface {
    * modeloperators.m), the Hartree terms and the correlators. G, F_l, F_r and I of every element (i, j) of every block
    * from A_oi-A_oj, self_oi-A_oj, A_oi-self_oj and self_oi-self_oj (d spectra, -u or -d in QSZ). For every pair of
    * orbitals (k, l), as imp[k,l]: chi_NN from n_ok-n_ol (s); chi_SS from sigma_ok-sigma_ol (t) in QS, SZok-SZol (s) in
-   * QSZ, none in ISO.
+   * QSZ, none in ISO. For a symmetry type the solver does not solve (models::solvable), only gf, ops and the Hartree
+   * terms.
    */
   correlator_table_t model_correlator_table(models::block_structure_t const &blocks, std::vector<std::string> const &orbitals,
                                             std::string const &symtype, std::optional<std::string> const &operators_text);

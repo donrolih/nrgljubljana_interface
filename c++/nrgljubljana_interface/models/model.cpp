@@ -71,8 +71,19 @@ namespace nrgljubljana_interface::models {
     };
     if (symtype == "QS" or symtype == "ISO") return {{"imp", 2, components(spin_t::both)}};
     if (symtype == "QSZ") return {{"up", 1, components(spin_t::up)}, {"dn", 1, components(spin_t::down)}};
-    throw std::invalid_argument("symtype=" + symtype + ": models support QS, QSZ and ISO");
+    if (symtype == "U1" or symtype == "SPSU2" or symtype == "SPU1") {
+      auto const nambu = symtype != "U1";
+      auto result      = components(spin_t::up);
+      for (auto c : components(spin_t::down)) {
+        c.hole = nambu;
+        result.push_back(c);
+      }
+      return {{nambu ? "nambu" : "ud", 1, result}};
+    }
+    throw std::invalid_argument("symtype=" + symtype + ": models support QS, QSZ, ISO, U1, SPSU2 and SPU1");
   }
+
+  bool solvable(std::string const &symtype) { return symtype == "QS" or symtype == "QSZ" or symtype == "ISO"; }
 
   block_structure_t renamed(block_structure_t blocks, std::map<std::string, std::string> const &block_names) {
     for (auto const &[from, to] : block_names) {
@@ -97,6 +108,20 @@ namespace nrgljubljana_interface::models {
   std::map<std::string, long> degeneracy(block_structure_t const &blocks) {
     std::map<std::string, long> result;
     for (auto const &b : blocks) result[b.name] = b.degeneracy;
+    return result;
+  }
+
+  component_labels_t component_labels(block_structure_t const &blocks, std::vector<std::string> const &labels) {
+    component_labels_t result;
+    for (auto const &b : blocks) {
+      auto &list = result[b.name];
+      for (auto const &c : b.components) {
+        if (c.orbital < 0 or c.orbital >= long(labels.size()))
+          throw std::invalid_argument("component_labels: orbital " + std::to_string(c.orbital) + " has no label");
+        auto const spin = c.spin == spin_t::up ? "up" : c.spin == spin_t::down ? "dn" : "both";
+        list.emplace_back(labels[c.orbital], spin, c.hole ? "hole" : "particle");
+      }
+    }
     return result;
   }
 
