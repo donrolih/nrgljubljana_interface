@@ -27,13 +27,17 @@ namespace nrgljubljana_interface {
   /// "name[i,j]"
   std::string to_string(block_element_t const &e);
 
-  /// One block element of a correlator and the NRG correlator that gives it
+  /// One block element of a correlator and the NRG correlator that gives it: the element is sign times the NRG
+  /// correlator. The sign is -1 between a particle and a hole of a Nambu block, +1 otherwise: NRG Ljubljana gives the
+  /// correlators of spin doublets, and the hole ψ = o↓† enters through the doublet Ac_o (its anomalousDoublet), whose
+  /// components -o↓ and o↑ correspond to o↑† and o↓† of A_o. Its up component is -ψ†: the minus makes it a doublet.
   struct correlator_entry_t {
     block_element_t element;
     std::string nrg_name; // e.g. "A_d-A_d-u"
     std::string op1, op2; // its operators, e.g. "A_d" and "A_d"
     std::string suffix;   // "", "u" or "d": the spin of a polarized spectrum
     std::string type;     // its NRG spectrum list: s (specs), t (spect), o (specot), d (specd) or q (specq)
+    int sign = 1;         // +1 or -1: the element is sign times the NRG correlator
     bool operator==(correlator_entry_t const &) const = default;
   };
 

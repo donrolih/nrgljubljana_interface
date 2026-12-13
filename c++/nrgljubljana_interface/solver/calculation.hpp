@@ -55,10 +55,13 @@ namespace nrgljubljana_interface {
 
   /**
    * The interface's operators for the model's orbitals (in the order of the seed) and blocks. Per orbital o: A_o,
-   * self_o = [Hint, o] (from Hint alone), n_o, n_o^2; QS sigma_o; QSZ SZo, n_o_u, n_o_d; hop0 if the first
-   * orbital is d[]. In QS and QSZ the Hartree singlets of every element (i, j), i <= j, of every block, from
-   * S = {[o_i, Hint], o_j†}: SigmaHartree_oi = S (i = j), SigmaHartree_oi_oj = (S + S†)/2 and
-   * SigmaHartree_oi_oj_im = (S - S†)/(2i), averaged over the spins in QS, -u and -d per spin in QSZ.
+   * self_o = [Hint, o] (from Hint alone), n_o, n_o^2; in U1 instead of A_o and self_o one doublet per spin,
+   * A_o_u = o↑†, A_o_d = o↓†, self_o_u, self_o_d; in SPSU2 and SPU1 also Ac_o = ((-1)^s o[1-c, 1-s]) and its
+   * selfc_o; QS and SPSU2 sigma_o; QSZ, U1 and SPU1 SZo, n_o_u, n_o_d; hop0 if the first orbital is d[]. Except in
+   * ISO the Hartree singlets of every element (i, j), i <= j, of every block, from S = {[ψ_i, Hint], ψ_j†} with
+   * ψ = o for a particle and o† for a hole: SigmaHartree_ti = S (i = j), SigmaHartree_ti_tj = (S + S†)/2 and
+   * SigmaHartree_ti_tj_im = (S - S†)/(2i), t the component's tag (o; o_u, o_d in U1; oc for a hole), averaged over
+   * the spins in QS, -u and -d per spin in QSZ, averaged with the element of its spin partner in SPSU2.
    */
   interface_operators_t interface_operators(models::block_structure_t const &blocks, std::vector<std::string> const &orbitals,
                                             std::string const &symtype);
@@ -66,10 +69,11 @@ namespace nrgljubljana_interface {
   /**
    * The table of a model: gf, ops (the interface's expectation values, then the operators of the model's
    * modeloperators.m), the Hartree terms and the correlators. G, F_l, F_r and I of every element (i, j) of every block
-   * from A_oi-A_oj, self_oi-A_oj, A_oi-self_oj and self_oi-self_oj (d spectra, -u or -d in QSZ). For every pair of
-   * orbitals (k, l), as imp[k,l]: chi_NN from n_ok-n_ol (s); chi_SS from sigma_ok-sigma_ol (t) in QS, SZok-SZol (s) in
-   * QSZ, none in ISO. For a symmetry type the solver does not solve (models::solvable), only gf, ops and the Hartree
-   * terms.
+   * from A_oi-A_oj, self_oi-A_oj, A_oi-self_oj and self_oi-self_oj (d spectra, -u or -d in QSZ, -u in SPU1), with the
+   * doublets of the components (A_o_u in U1; Ac_o, selfc_o for a hole, and the sign -1 between a particle and a
+   * hole, as Ac_o has -ψ† for its up component; see correlator_entry_t).
+   * For every pair of orbitals (k, l), as imp[k,l]: chi_NN from n_ok-n_ol (s); chi_SS from sigma_ok-sigma_ol (t) in
+   * QS and SPSU2, SZok-SZol (s) in QSZ, U1 and SPU1, none in ISO.
    */
   correlator_table_t model_correlator_table(models::block_structure_t const &blocks, std::vector<std::string> const &orbitals,
                                             std::string const &symtype, std::optional<std::string> const &operators_text);

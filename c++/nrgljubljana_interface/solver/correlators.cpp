@@ -40,10 +40,11 @@ namespace nrgljubljana_interface {
     h5_write(grp, "ops", t.ops);
 
     std::vector<std::string> correlator, block, nrg_name, op1, op2, suffix, type;
-    std::vector<long> i, j;
+    std::vector<long> i, j, sign;
     for (auto const &[c, entries] : t.correlators)
       for (auto const &e : entries) {
         correlator.push_back(c);
+        sign.push_back(e.sign);
         block.push_back(e.element.block);
         i.push_back(e.element.i);
         j.push_back(e.element.j);
@@ -63,6 +64,7 @@ namespace nrgljubljana_interface {
     h5_write(c, "op2", op2);
     h5_write(c, "suffix", suffix);
     h5_write(c, "type", type);
+    h5_write(c, "sign", sign);
 
     std::vector<std::string> h_block, h_op, h_op_imag;
     std::vector<long> h_i, h_j;
@@ -94,7 +96,7 @@ namespace nrgljubljana_interface {
     h5_read(grp, "ops", t.ops);
 
     std::vector<std::string> correlator, block, nrg_name, op1, op2, suffix, type;
-    std::vector<long> i, j;
+    std::vector<long> i, j, sign;
     auto c = grp.open_group("correlators");
     h5_read(c, "correlator", correlator);
     h5_read(c, "block", block);
@@ -106,10 +108,17 @@ namespace nrgljubljana_interface {
     h5_read(c, "suffix", suffix);
     h5_read(c, "type", type);
     auto const n = correlator.size();
+    if (c.has_key("sign"))
+      h5_read(c, "sign", sign);
+    else
+      sign.assign(n, 1);
     for (auto const *v : {&block, &nrg_name, &op1, &op2, &suffix, &type})
       if (v->size() != n) corrupt();
-    if (i.size() != n or j.size() != n) corrupt();
-    for (std::size_t k = 0; k < n; ++k) t.correlators[correlator[k]].push_back({{block[k], i[k], j[k]}, nrg_name[k], op1[k], op2[k], suffix[k], type[k]});
+    if (i.size() != n or j.size() != n or sign.size() != n) corrupt();
+    for (long const s : sign)
+      if (s != 1 and s != -1) corrupt();
+    for (std::size_t k = 0; k < n; ++k)
+      t.correlators[correlator[k]].push_back({{block[k], i[k], j[k]}, nrg_name[k], op1[k], op2[k], suffix[k], type[k], int(sign[k])});
 
     std::vector<std::string> h_block, h_op, h_op_imag;
     std::vector<long> h_i, h_j;

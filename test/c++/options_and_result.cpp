@@ -209,15 +209,23 @@ namespace {
 TEST(CorrelatorTable, H5RoundTrip) {
   auto polarized = table;
   polarized.correlators["G"].push_back({{"dn", 0, 0}, "A_d-A_d-d", "A_d", "A_d", "d", "d"});
+  polarized.correlators["G"].push_back({{"nambu", 0, 1}, "A_d-Ac_d", "A_d", "Ac_d", "", "d", -1});
   polarized.hartree.push_back({{"imp", 0, 1}, "SigmaHartree_d1_d2", "SigmaHartree_d1_d2_im"});
   {
     h5::file f("correlator_table.h5", 'w');
     h5_write(f, "table", polarized);
     h5_write(f, "empty", correlator_table_t{});
+    // A table written before the signs existed
+    h5_write(f, "unsigned", polarized);
+    h5::group(f).open_group("unsigned").open_group("correlators").unlink("sign");
   }
   h5::file f("correlator_table.h5", 'r');
   EXPECT_EQ(h5::read<correlator_table_t>(f, "table"), polarized);
   EXPECT_EQ(h5::read<correlator_table_t>(f, "empty"), correlator_table_t{});
+  auto with_plus = polarized;
+  for (auto &[name, entries] : with_plus.correlators)
+    for (auto &e : entries) e.sign = 1;
+  EXPECT_EQ(h5::read<correlator_table_t>(f, "unsigned"), with_plus);
 }
 
 TEST(Result, H5RoundTrip) {

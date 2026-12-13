@@ -46,7 +46,7 @@ class test_options_and_result(unittest.TestCase):
         self.assertEqual(list(r.z), [0.5, 1.0])
         self.assertTrue(r.complete_z_average)
         G = r.correlator_table.correlators["G"]
-        self.assertEqual([(e.nrg_name, e.type) for e in G], [("A_d-A_d", "d")])
+        self.assertEqual([(e.nrg_name, e.type, e.sign) for e in G], [("A_d-A_d", "d", 1)])
         self.assertEqual(r.correlator_table.hartree[0].op, "SigmaHartree_d")
         self.assertEqual(len(r.twists), 2)
         for t in r.twists:

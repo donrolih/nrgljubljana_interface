@@ -2,6 +2,7 @@
 // seed nrginit++ makes from them. No NRG run.
 
 #include <nrgljubljana_interface/nrg/parameter_file.hpp>
+#include <nrgljubljana_interface/solver/collect.hpp>
 #include <nrgljubljana_interface/solver/calculation.hpp>
 #include <nrgljubljana_interface/solver_core.hpp>
 
@@ -147,13 +148,13 @@ namespace {
 
   // The files of the solver for the chain of its modes, with every operator of modeloperators.m requested (so that
   // each definition is evaluated; the imaginary parts of the Hartree terms only in a complex run, as a real one
-  // refuses them) or those given, written to dir and seeded; the text of data
-  std::string seed(solver_core &S, solve_params_t const &sp, fs::path const &dir, std::vector<std::string> const &requested = {}) {
+  // refuses them), written to dir and seeded; the text of data
+  std::string seed(solver_core &S, solve_params_t const &sp, fs::path const &dir) {
     auto const chain = has_holes(S) ? nambu_chain(S.chain_modes()) : test_chain(S.chain_modes());
     auto files       = S.calculation(chain, sp);
     std::string ops;
     bool const complex = contains(files.param, "\noptions=COMPLEX\n");
-    for (auto const &name : requested.empty() ? defined_operators(files.operators) : requested)
+    for (auto const &name : defined_operators(files.operators))
       if (complex or not name.ends_with("_im")) ops += (ops.empty() ? "" : " ") + name;
     auto const at = files.param.find("\nops=") + 1;
     files.param.replace(at, files.param.find('\n', at) - at, "ops=" + ops);
@@ -340,6 +341,63 @@ TEST(Table, Correlators) {
   EXPECT_EQ(iso.correlators.at("chi_NN").size(), 1u);
   EXPECT_FALSE(iso.correlators.contains("chi_SS"));
   EXPECT_TRUE(iso.hartree.empty());
+
+  // U1: one doublet per spin
+  auto const u1 = model_correlator_table(models::block_structure("U1", 1), {"d[]"}, "U1", std::nullopt);
+  EXPECT_EQ(u1.gf, (block_sizes_t{{"ud", 2}}));
+  EXPECT_EQ(u1.correlators.at("G"), (std::vector<correlator_entry_t>{{{"ud", 0, 0}, "A_d_u-A_d_u", "A_d_u", "A_d_u", "", "d", 1},
+                                                                      {{"ud", 0, 1}, "A_d_u-A_d_d", "A_d_u", "A_d_d", "", "d", 1},
+                                                                      {{"ud", 1, 0}, "A_d_d-A_d_u", "A_d_d", "A_d_u", "", "d", 1},
+                                                                      {{"ud", 1, 1}, "A_d_d-A_d_d", "A_d_d", "A_d_d", "", "d", 1}}));
+  EXPECT_EQ(u1.correlators.at("F_l")[1], (correlator_entry_t{{"ud", 0, 1}, "self_d_u-A_d_d", "self_d_u", "A_d_d", "", "d", 1}));
+  EXPECT_EQ(u1.correlators.at("chi_SS"), (std::vector<correlator_entry_t>{{{"imp", 0, 0}, "SZd-SZd", "SZd", "SZd", "", "s", 1}}));
+  EXPECT_EQ(u1.hartree, (std::vector<hartree_term_t>{{{"ud", 0, 0}, "SigmaHartree_d_u", ""},
+                                                     {{"ud", 0, 1}, "SigmaHartree_d_u_d_d", "SigmaHartree_d_u_d_d_im"},
+                                                     {{"ud", 1, 1}, "SigmaHartree_d_d", ""}}));
+  EXPECT_EQ(u1.ops, (std::vector<std::string>{"n_d", "n_d^2", "SZd", "n_d_u", "n_d_d", "hop0"}));
+  EXPECT_TRUE(u1.has_self_energy());
+
+  // SPSU2: the hole from Ac_d and selfc_d, the sign -1 between particle and hole
+  auto const spsu2 = model_correlator_table(models::block_structure("SPSU2", 1), {"d[]"}, "SPSU2", std::nullopt);
+  EXPECT_EQ(spsu2.correlators.at("G"), (std::vector<correlator_entry_t>{{{"nambu", 0, 0}, "A_d-A_d", "A_d", "A_d", "", "d", 1},
+                                                                         {{"nambu", 0, 1}, "A_d-Ac_d", "A_d", "Ac_d", "", "d", -1},
+                                                                         {{"nambu", 1, 0}, "Ac_d-A_d", "Ac_d", "A_d", "", "d", -1},
+                                                                         {{"nambu", 1, 1}, "Ac_d-Ac_d", "Ac_d", "Ac_d", "", "d", 1}}));
+  EXPECT_EQ(spsu2.correlators.at("I")[1], (correlator_entry_t{{"nambu", 0, 1}, "self_d-selfc_d", "self_d", "selfc_d", "", "d", -1}));
+  EXPECT_EQ(spsu2.correlators.at("chi_SS"), (std::vector<correlator_entry_t>{{{"imp", 0, 0}, "sigma_d-sigma_d", "sigma_d", "sigma_d", "", "t", 1}}));
+  EXPECT_EQ(spsu2.hartree, (std::vector<hartree_term_t>{{{"nambu", 0, 0}, "SigmaHartree_d", ""},
+                                                        {{"nambu", 0, 1}, "SigmaHartree_d_dc", "SigmaHartree_d_dc_im"},
+                                                        {{"nambu", 1, 1}, "SigmaHartree_dc", ""}}));
+  EXPECT_EQ(spsu2.ops, (std::vector<std::string>{"n_d", "n_d^2", "hop0"}));
+
+  // SPU1: the -u spectra
+  auto const spu1 = model_correlator_table(models::block_structure("SPU1", 1), {"d[]"}, "SPU1", std::nullopt);
+  EXPECT_EQ(spu1.correlators.at("F_r")[1], (correlator_entry_t{{"nambu", 0, 1}, "A_d-selfc_d-u", "A_d", "selfc_d", "u", "d", -1}));
+  EXPECT_EQ(spu1.correlators.at("G")[3].nrg_name, "Ac_d-Ac_d-u");
+  EXPECT_EQ(spu1.correlators.at("chi_SS")[0].nrg_name, "SZd-SZd");
+}
+
+// The operators of U1 and of a Nambu block
+TEST(Table, Operators) {
+  auto const u1 = interface_operators(models::block_structure("U1", 1), {"d[]"}, "U1").text;
+  for (auto const *line : {"mtDoubletOp[\"A_d_u\", creation[d[], UP]];\n", "mtDoubletOp[\"A_d_d\", creation[d[], DO]];\n",
+                           "mtDoubletOp[\"self_d_d\", Chop @ Expand @ komutator[Hint /. params, d[CR, DO]]];\n",
+                           "mtSingletOp[\"SigmaHartree_d_u_d_d\", Expand[(antikomutator[komutator[d[AN, UP], Hint /. params], d[CR, DO]] + "
+                           "conj[antikomutator[komutator[d[AN, UP], Hint /. params], d[CR, DO]]]) / 2]];\n"})
+    EXPECT_TRUE(contains(u1, line)) << line << u1;
+  EXPECT_FALSE(contains(u1, "\"A_d\""));
+  EXPECT_FALSE(contains(u1, "sigma_d"));
+
+  auto const two = interface_operators(models::block_structure("SPSU2", 2), {"d[1]", "d[2]"}, "SPSU2").text;
+  for (auto const *line : {"mtDoubletOp[\"Ac_d1\", ((-1)^#2 d[1-#1, 1, 1-#2])&];\n",
+                           "mtDoubletOp[\"selfc_d2\", (Chop @ Expand @ komutator[Hint /. params, (-1)^#2 d[1-#1, 2, 1-#2]])&];\n",
+                           "mtTripletOp[\"sigma_d1\", d[1]];\n",
+                           // the particle diagonal with its spin partner, the hole diagonal: the average over the spins of QS
+                           "mtSingletOp[\"SigmaHartree_d1\", Expand[(antikomutator[komutator[d[AN, 1, UP], Hint /. params], d[CR, 1, UP]] - "
+                           "conj[antikomutator[komutator[d[CR, 1, DO], Hint /. params], d[AN, 1, DO]]]) / 2]];\n"})
+    EXPECT_TRUE(contains(two, line)) << line << two;
+  EXPECT_FALSE(contains(two, "SZd1"));
+  EXPECT_FALSE(contains(two, "n_d1_u"));
 }
 
 TEST(Files, SiamQs) {
@@ -524,7 +582,6 @@ TEST(Seed, Models) {
     std::map<std::string, double> parameters;
     h_loc_t h_loc;
     std::vector<std::string> operators; // some that data must hold
-    std::vector<std::string> requested = {}; // all of modeloperators.m if empty
   };
   std::vector<case_t> const cases = {
      {"SIAM", "QS", {{"U1", 0.5}, {"eps1", -0.25}}, {{"imp", m1(0.01)}}, {"n_d", "hop0", "SigmaHartree_d"}},
@@ -535,23 +592,24 @@ TEST(Seed, Models) {
       {{"imp", m2(0, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}},
       {"n_d1", "n_d2^2", "S_d1S_d2", "n_d1n_d2", "SigmaHartree_d1_d2", "SigmaHartree_d1_d2_im"}},
      {"Holstein", "QS", {{"U1", 0.5}, {"eps1", -0.25}, {"omega", 0.1}, {"g1", 0.05}, {"n1", 1}, {"Nph", 4}}, {}, {"n_d", "nph", "displ", "aan"}},
-     // U1: the singlets only (nrginit++ takes a doublet in U1 as one operator, not an orbital)
-     {"SIAM", "U1", {{"U1", 0.5}, {"eps1", -0.25}}, {{"ud", m2(0.01, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01), -0.01)}}, {"n_d", "hop0"},
-      {"n_d", "n_d^2", "hop0"}},
-     {"SIAM", "SPSU2", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, -0.01)}}, {"n_d", "A_d", "hop0"}},
-     {"SIAM", "SPU1", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, 0.02)}}, {"n_d", "A_d", "hop0"}},
+     {"SIAM", "U1", {{"U1", 0.5}, {"eps1", -0.25}}, {{"ud", m2(0.01, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01), -0.01)}},
+      {"n_d", "A_d_u", "self_d_d", "SZd", "SigmaHartree_d_u_d_d", "SigmaHartree_d_u_d_d_im", "hop0"}},
+     {"SIAM", "SPSU2", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, -0.01)}},
+      {"n_d", "A_d", "Ac_d", "selfc_d", "sigma_d", "SigmaHartree_d", "SigmaHartree_d_dc", "SigmaHartree_dc", "hop0"}},
+     {"SIAM", "SPU1", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, 0.02)}},
+      {"n_d", "Ac_d", "selfc_d", "SZd", "SigmaHartree_d_dc", "hop0"}},
      {"2orb-UJ", "SPSU2",
       {{"U1", 0.5}, {"U2", 0.5}, {"U12", 0.3}, {"J12", 0.1}, {"eps1", -0.4}, {"eps2", -0.4}},
       {{"nambu", nambu(m2(-0.02, dcomplex(0.03, 0.01), dcomplex(0.03, -0.01), 0.01), m2(-0.02, dcomplex(0.03, 0.01), dcomplex(0.03, -0.01), 0.01),
                        m2(0.05, 0.04, 0.04, 0.02))}},
-      {"n_d1", "A_d2", "S_d1S_d2"}},
+      {"n_d1", "A_d2", "Ac_d2", "selfc_d1", "S_d1S_d2", "SigmaHartree_d1_d2c", "SigmaHartree_d1_d2c_im"}},
   };
   for (auto const &c : cases) {
     auto const label = c.model + " " + c.symtype;
     scratch_dir const scratch(c.model + "-" + c.symtype);
     auto S = make_solver(c.model, c.symtype);
     std::string data;
-    auto const e = error_of([&] { data = seed(S, params(c.parameters, c.h_loc), scratch.path, c.requested); });
+    auto const e = error_of([&] { data = seed(S, params(c.parameters, c.h_loc), scratch.path); });
     ASSERT_EQ(e, "") << label << ": " << read(scratch.path / "seed.log");
     for (auto const &op : c.operators) EXPECT_TRUE(has_operator(data, op)) << label << ": " << op;
   }
@@ -571,6 +629,65 @@ TEST(Seed, Models) {
     auto const e = error_of([&] { data = seed(S, params({{"U1", 0.5}, {"Ua", 0.3}}, {{"imp", m2(-0.25, 0.1, 0.1, -0.15)}}), scratch.path); });
     ASSERT_EQ(e, "") << read(scratch.path / "seed.log");
     for (auto const *op : {"n_a", "self_a", "SigmaHartree_d_a"}) EXPECT_TRUE(has_operator(data, op)) << op;
+  }
+}
+
+// A SIAM in U1, SPSU2 and SPU1 through nrginit++ and NRG Ljubljana, from the files the interface writes: every
+// spectrum of the table has its bins, each of G the weight 1 on the diagonal and 0 off it, every Hartree singlet its
+// expectation value, the diagonal ones those of the Hubbard Hint
+TEST(Seed, RunNewSymmetryTypes) {
+  struct case_t {
+    std::string symtype;
+    h_loc_t h_loc;
+  };
+  std::vector<case_t> const cases = {
+     {"U1", {{"ud", m2(0.01, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01), -0.01)}}},
+     {"SPSU2", {{"nambu", m2(0.01, 0.05, 0.05, -0.01)}}},
+     {"SPU1", {{"nambu", m2(0.01, 0.05, 0.05, 0.02)}}},
+  };
+  for (auto const &c : cases) {
+    scratch_dir const scratch("run-" + c.symtype);
+    auto S  = make_solver("SIAM", c.symtype);
+    auto sp = params({{"U1", 0.5}, {"eps1", -0.25}}, c.h_loc);
+    sp.T    = 0.1;
+    auto const chain = has_holes(S) ? nambu_chain(S.chain_modes()) : test_chain(S.chain_modes());
+    auto e           = error_of([&] {
+      write_calculation(scratch.path.string(), S.calculation(chain, sp), chain.chain);
+      nrg::generate_seed(scratch.path.string(), (scratch.path / "seed.log").string());
+    });
+    ASSERT_EQ(e, "") << c.symtype << ": " << read(scratch.path / "seed.log");
+    e = error_of([&] { nrg::solve(scratch.path.string(), scratch.path.string(), (scratch.path / "solve.log").string()); });
+    ASSERT_EQ(e, "") << c.symtype << ": " << read(scratch.path / "solve.log");
+    auto const &table  = S.correlator_table();
+    auto const spectra = selected_spectra(options_t{}, table);
+    twist_result_t t;
+    e = error_of([&] { t = read_twist(scratch.path.string(), 1, spectra, true, false); });
+    ASSERT_EQ(e, "") << c.symtype;
+    for (auto const &[name, file] : spectra) EXPECT_FALSE(t.spectra.at(name).weight.empty()) << c.symtype << ": " << name;
+    for (auto const &g : table.correlators.at("G")) {
+      double total = 0;
+      for (auto const w : t.spectra.at(g.nrg_name).weight) total += w;
+      EXPECT_NEAR(total, g.element.i == g.element.j ? 1.0 : 0.0, 1e-6) << c.symtype << ": " << g.nrg_name;
+    }
+    bool const complex = c.symtype == "U1";
+    for (auto const &h : table.hartree) {
+      EXPECT_TRUE(t.customfdm.contains(h.op)) << c.symtype << ": " << h.op;
+      if (complex and not h.op_imag.empty()) EXPECT_TRUE(t.customfdm.contains(h.op_imag)) << c.symtype << ": " << h.op_imag;
+    }
+    // Σ_H of Hint = U n↑n↓: U<n↓> for d↑ and -U<n↑> for the hole d↓†, in SPSU2 averaged over the spins
+    auto const &v  = t.customfdm;
+    double const U = 0.5;
+    if (c.symtype == "U1") {
+      EXPECT_NEAR(v.at("SigmaHartree_d_u"), U * v.at("n_d_d"), 1e-10);
+      EXPECT_NEAR(v.at("SigmaHartree_d_d"), U * v.at("n_d_u"), 1e-10);
+    } else if (c.symtype == "SPU1") {
+      EXPECT_NEAR(v.at("SigmaHartree_d"), U * v.at("n_d_d"), 1e-10);
+      EXPECT_NEAR(v.at("SigmaHartree_dc"), -U * v.at("n_d_u"), 1e-10);
+    } else {
+      EXPECT_NEAR(v.at("SigmaHartree_d"), U / 2 * v.at("n_d"), 1e-10);
+      EXPECT_NEAR(v.at("SigmaHartree_dc"), -U / 2 * v.at("n_d"), 1e-10);
+    }
+    if (c.symtype != "SPSU2") EXPECT_GT(std::abs(v.at("n_d_u") - v.at("n_d_d")), 1e-3) << c.symtype; // the spins told apart
   }
 }
 
