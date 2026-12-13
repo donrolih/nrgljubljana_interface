@@ -512,7 +512,7 @@ namespace nrgljubljana_interface {
       throw std::invalid_argument("the chain was discretized with bandrescale=" + number(c.bandrescale) + ", the solve has bandrescale="
                                   + number(sp.bandrescale));
     check_model_files(model_files_, sp.model_parameters);
-    auto const h_loc = checked_h_loc(sp.h_loc, blocks_, constr_params.symtype, sp.symmetry_tolerance);
+    auto const h_loc = checked_h_loc(sp.h_loc, blocks_, constr_params.symtype, sp.symmetry_tolerance).h_loc;
     // The twist's own length; the chain may be longer (discretize gives every twist the longest)
     unsigned nmax = 0;
     (void)chain_param(c.z, nmax);
@@ -548,7 +548,6 @@ namespace nrgljubljana_interface {
 
   calculation_files_t solver_core::calculation(twist_chain_t const &chain, solve_params_t const &sp, options_t const &opts) {
     restore_nrg_params_t const restore{nrg_params, nrg_params};
-    check_solvable();
     prepare(sp, opts);
     calculation_files_t files;
     try {

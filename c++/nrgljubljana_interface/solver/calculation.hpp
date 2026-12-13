@@ -74,16 +74,28 @@ namespace nrgljubljana_interface {
   correlator_table_t model_correlator_table(models::block_structure_t const &blocks, std::vector<std::string> const &orbitals,
                                             std::string const &symtype, std::optional<std::string> const &operators_text);
 
+  /// h_loc with the symmetry of the symmetry type, and how far the given h_loc departs from it
+  struct checked_h_loc_t {
+    h_loc_t h_loc;
+    /// The largest deviation from Hermiticity and from the symmetry of the symmetry type, relative to the largest
+    /// element of its block
+    double deviation = 0;
+  };
+
   /**
    * h_loc checked against the blocks, every block present (zero if not given), each matrix the Hermitian part of the
-   * given one. Throws std::invalid_argument for a name that is not a block, a matrix of another size, one that is not
-   * Hermitian within the tolerance relative to its largest element, a nonzero element in ISO, in SPSU2 one that is not
-   * spin symmetric within the tolerance (models::spin_partner: no field, singlet pairing), and a tolerance that is
-   * negative or not finite.
+   * given one and in SPSU2 its spin-symmetric part, (h + J conj(h) J)/2 (models::spin_partner: no field, singlet
+   * pairing). Throws std::invalid_argument for a name that is not a block, a matrix of another size, a deviation from
+   * Hermiticity or, in SPSU2, from the spin symmetry beyond the tolerance relative to the largest element of the block,
+   * a nonzero element in ISO, and a tolerance that is negative or not finite.
    */
-  h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype, double tolerance);
+  checked_h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype, double tolerance);
 
-  /// Hloc = Σ ε_ij c_i† c_j over the components of each block (both spins for a component of both), as nrginit++ text
+  /**
+   * Hloc = Σ h_ij Φ_i† Φ_j over the components of each block, as nrginit++ text: Φ_i = c_i for a particle (both spins
+   * for a component of both), Φ_i = c_i† for a hole, so that a hole pair gives -h_ij c_j† c_i (the constant left out)
+   * and a particle and a hole the pairing h_ij c_i† c_j† and its conjugate.
+   */
   std::string hloc_text(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::vector<std::string> const &orbitals);
 
   /// Whether a checked h_loc has an imaginary part

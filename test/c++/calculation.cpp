@@ -83,6 +83,28 @@ namespace {
     return {c, modes};
   }
 
+  // test_chain in the nambu gauge, the modes (2k, 2k + 1) the particle and the hole of a pair: a normal bath, V and
+  // T_n negated in the hole modes
+  twist_chain_t nambu_chain(std::vector<models::chain_mode_t> const &modes, long nmax = 6) {
+    auto t  = test_chain(modes, nmax);
+    auto &c = t.chain;
+    c.gauge = "nambu";
+    c.blocks.clear();
+    for (long k = 0; 2 * k < c.modes; ++k) {
+      c.blocks.push_back({2 * k, 2 * k + 1});
+      c.V(2 * k + 1, 2 * k + 1) *= -1;
+      for (auto &T : c.T) T(2 * k + 1, 2 * k + 1) *= -1;
+    }
+    return t;
+  }
+
+  bool has_holes(solver_core const &S) {
+    for (auto const &b : S.blocks())
+      for (auto const &c : b.components)
+        if (c.hole) return true;
+    return false;
+  }
+
   solve_params_t params(std::map<std::string, double> const &model_parameters, h_loc_t const &h_loc = {}) {
     solve_params_t sp;
     sp.Lambda           = 2;
@@ -125,13 +147,13 @@ namespace {
 
   // The files of the solver for the chain of its modes, with every operator of modeloperators.m requested (so that
   // each definition is evaluated; the imaginary parts of the Hartree terms only in a complex run, as a real one
-  // refuses them), written to dir and seeded; the text of data
-  std::string seed(solver_core &S, solve_params_t const &sp, fs::path const &dir) {
-    auto const chain = test_chain(S.chain_modes());
+  // refuses them) or those given, written to dir and seeded; the text of data
+  std::string seed(solver_core &S, solve_params_t const &sp, fs::path const &dir, std::vector<std::string> const &requested = {}) {
+    auto const chain = has_holes(S) ? nambu_chain(S.chain_modes()) : test_chain(S.chain_modes());
     auto files       = S.calculation(chain, sp);
     std::string ops;
     bool const complex = contains(files.param, "\noptions=COMPLEX\n");
-    for (auto const &name : defined_operators(files.operators))
+    for (auto const &name : requested.empty() ? defined_operators(files.operators) : requested)
       if (complex or not name.ends_with("_im")) ops += (ops.empty() ? "" : " ") + name;
     auto const at = files.param.find("\nops=") + 1;
     files.param.replace(at, files.param.find('\n', at) - at, "ops=" + ops);
@@ -189,16 +211,19 @@ TEST(Syntax, OperatorNames) {
 
 TEST(HLoc, Checked) {
   auto const qs = models::block_structure("QS", 2);
-  auto h        = checked_h_loc({}, qs, "QS", 1e-10);
+  auto h        = checked_h_loc({}, qs, "QS", 1e-10).h_loc;
   ASSERT_EQ(h.at("imp").shape(), (std::array<long, 2>{2, 2}));
   for (long i = 0; i < 2; ++i)
     for (long j = 0; j < 2; ++j) EXPECT_EQ(h.at("imp")(i, j), 0.0);
-  // The Hermitian part, within the tolerance
-  h = checked_h_loc({{"imp", m2(-0.1, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01 + 1e-13), 0.3)}}, qs, "QS", 1e-10);
+  // The Hermitian part, within the tolerance, and the deviation relative to the largest element
+  auto const c = checked_h_loc({{"imp", m2(-0.1, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01 + 1e-13), 0.3)}}, qs, "QS", 1e-10);
+  EXPECT_NEAR(c.deviation, 1e-13 / 0.3, 1e-16);
+  h = c.h_loc;
   EXPECT_NEAR(std::abs(h.at("imp")(1, 0) - dcomplex(0.02, -0.01 + 5e-14)), 0, 1e-16);
   EXPECT_EQ(h.at("imp")(0, 1), std::conj(h.at("imp")(1, 0)));
   EXPECT_TRUE(is_complex(h));
-  EXPECT_FALSE(is_complex(checked_h_loc({{"imp", m2(-0.1, 0.02, 0.02, 0.3)}}, qs, "QS", 1e-10)));
+  EXPECT_FALSE(is_complex(checked_h_loc({{"imp", m2(-0.1, 0.02, 0.02, 0.3)}}, qs, "QS", 1e-10).h_loc));
+  EXPECT_EQ(checked_h_loc({{"imp", m2(-0.1, 0.02, 0.02, 0.3)}}, qs, "QS", 1e-10).deviation, 0.0);
 
   auto e = error_of([&] { checked_h_loc({{"up", m1(0)}}, qs, "QS", 1e-10); });
   EXPECT_TRUE(contains(e, "h_loc: up is not a block (blocks: imp)")) << e;
@@ -208,13 +233,13 @@ TEST(HLoc, Checked) {
   EXPECT_TRUE(contains(e, "imp is not Hermitian: imp[0,1] and imp[1,0]")) << e;
   e = error_of([&] { checked_h_loc({{"imp", m1(-0.5)}}, models::block_structure("ISO", 1), "ISO", 1e-10); });
   EXPECT_TRUE(contains(e, "symtype=ISO admits no one-body term")) << e;
-  EXPECT_EQ(checked_h_loc({{"imp", m1(0)}}, models::block_structure("ISO", 1), "ISO", 1e-10).at("imp")(0, 0), 0.0);
+  EXPECT_EQ(checked_h_loc({{"imp", m1(0)}}, models::block_structure("ISO", 1), "ISO", 1e-10).h_loc.at("imp")(0, 0), 0.0);
 }
 
 TEST(HLoc, SpinSymmetry) {
   auto const one = models::block_structure("SPSU2", 1);
   // A level with pairing, complex in one orbital (a gauge)
-  auto const h = checked_h_loc({{"nambu", m2(-0.1, dcomplex(0.05, 0.02), dcomplex(0.05, -0.02), 0.1)}}, one, "SPSU2", 1e-10);
+  auto const h = checked_h_loc({{"nambu", m2(-0.1, dcomplex(0.05, 0.02), dcomplex(0.05, -0.02), 0.1)}}, one, "SPSU2", 1e-10).h_loc;
   EXPECT_EQ(h.at("nambu")(1, 1), 0.1);
   // A field: ε↑ = -0.1, ε↓ = -0.08 (the hole part is -ε↓)
   auto const field = m2(-0.1, 0.05, 0.05, 0.08);
@@ -223,8 +248,8 @@ TEST(HLoc, SpinSymmetry) {
                           "differ by 0.02, 0.2 of the largest element of nambu (symmetry_tolerance 1e-10)"))
      << e;
   // SPU1 admits the field, U1 any Hermitian matrix
-  EXPECT_EQ(checked_h_loc({{"nambu", field}}, models::block_structure("SPU1", 1), "SPU1", 1e-10).at("nambu")(1, 1), 0.08);
-  EXPECT_EQ(checked_h_loc({{"ud", m2(-0.1, 0.02, 0.02, 0.08)}}, models::block_structure("U1", 1), "U1", 1e-10).at("ud")(1, 1), 0.08);
+  EXPECT_EQ(checked_h_loc({{"nambu", field}}, models::block_structure("SPU1", 1), "SPU1", 1e-10).h_loc.at("nambu")(1, 1), 0.08);
+  EXPECT_EQ(checked_h_loc({{"ud", m2(-0.1, 0.02, 0.02, 0.08)}}, models::block_structure("U1", 1), "U1", 1e-10).h_loc.at("ud")(1, 1), 0.08);
 
   // Two orbitals with complex hopping: singlet pairing (D symmetric), not triplet (D antisymmetric), no field
   auto const two = models::block_structure("SPSU2", 2);
@@ -235,9 +260,15 @@ TEST(HLoc, SpinSymmetry) {
   e = error_of([&] { checked_h_loc({{"nambu", nambu(eps, m2(-0.2, 0, 0, 0.1), m2(0.1, 0.04, 0.04, 0.07))}}, two, "SPSU2", 1e-10); });
   EXPECT_TRUE(contains(e, "so nambu[0,1] = -conj(nambu[2,3])")) << e;
 
-  // The tolerance, relative to the largest element
+  // The tolerance, relative to the largest element; below it the spin-symmetric part, half of the deviation moved to
+  // each element of the pair
   auto const nearly = m2(-0.1, 0.05, 0.05, 0.1 + 1e-12);
-  EXPECT_NO_THROW(checked_h_loc({{"nambu", nearly}}, one, "SPSU2", 1e-10));
+  auto const s      = checked_h_loc({{"nambu", nearly}}, one, "SPSU2", 1e-10);
+  EXPECT_NEAR(s.deviation, 1e-12 / (0.1 + 1e-12), 1e-15);
+  EXPECT_NEAR(s.h_loc.at("nambu")(0, 0).real(), -0.1 - 5e-13, 1e-16);
+  EXPECT_EQ(s.h_loc.at("nambu")(0, 0), -std::conj(s.h_loc.at("nambu")(1, 1)));
+  EXPECT_EQ(s.h_loc.at("nambu")(0, 1), 0.05);
+  EXPECT_EQ(checked_h_loc({{"nambu", nearly}}, models::block_structure("SPU1", 1), "SPU1", 1e-10).deviation, 0.0);
   e = error_of([&] { checked_h_loc({{"nambu", nearly}}, one, "SPSU2", 1e-12); });
   EXPECT_TRUE(contains(e, "so nambu[0,0] = -conj(nambu[1,1])")) << e;
   EXPECT_TRUE(contains(e, "(symmetry_tolerance 1e-12)")) << e;
@@ -250,14 +281,39 @@ TEST(HLoc, SpinSymmetry) {
 TEST(HLoc, Text) {
   std::vector<std::string> const two{"d[1]", "d[2]"};
   auto const qs = models::block_structure("QS", 2);
-  EXPECT_EQ(hloc_text(checked_h_loc({{"imp", m2(-0.2, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}}, qs, "QS", 1e-10), qs, two),
+  EXPECT_EQ(hloc_text(checked_h_loc({{"imp", m2(-0.2, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}}, qs, "QS", 1e-10).h_loc, qs, two),
             "Hloc = (-0.2) number[d[1]]\n"
             "  + withAdjoint[(0.01 + 0.02 I), hoppingElement[d[1], d[2], UP, UP]]\n"
             "  + withAdjoint[(0.01 + 0.02 I), hoppingElement[d[1], d[2], DO, DO]];\n");
   auto const qsz = models::block_structure("QSZ", 1);
-  EXPECT_EQ(hloc_text(checked_h_loc({{"up", m1(-0.2)}, {"dn", m1(1e-5)}}, qsz, "QSZ", 1e-10), qsz, {"d[]"}),
+  EXPECT_EQ(hloc_text(checked_h_loc({{"up", m1(-0.2)}, {"dn", m1(1e-5)}}, qsz, "QSZ", 1e-10).h_loc, qsz, {"d[]"}),
             "Hloc = (-0.2) number[d[], UP]\n  + (1*^-05) number[d[], DO];\n");
-  EXPECT_EQ(hloc_text(checked_h_loc({}, qsz, "QSZ", 1e-10), qsz, {"d[]"}), "Hloc = 0;\n");
+  EXPECT_EQ(hloc_text(checked_h_loc({}, qsz, "QSZ", 1e-10).h_loc, qsz, {"d[]"}), "Hloc = 0;\n");
+
+  // U1: spin-flip terms
+  auto const u1 = models::block_structure("U1", 1);
+  EXPECT_EQ(hloc_text({{"ud", m2(-0.2, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0.1)}}, u1, {"d[]"}),
+            "Hloc = (-0.2) number[d[], UP]\n"
+            "  + withAdjoint[(0.01 + 0.02 I), hoppingElement[d[], d[], UP, DO]]\n"
+            "  + (0.1) number[d[], DO];\n");
+  // Nambu: the hole part -ε↓^T, the pairing D (ε↑ = ε↓ = eps, D symmetric)
+  auto const nambu2 = models::block_structure("SPSU2", 2);
+  EXPECT_EQ(hloc_text({{"nambu", nambu(m2(-0.2, 0.03, 0.03, 0.1), m2(-0.2, 0.03, 0.03, 0.1), m2(0.05, 0.04, 0.04, 0))}}, nambu2, two),
+            "Hloc = (-0.2) number[d[1], UP]\n"
+            "  + withAdjoint[(0.03), hoppingElement[d[1], d[2], UP, UP]]\n"
+            "  + withAdjoint[(0.05), pairCreation[d[1], d[1], UP, DO]]\n"
+            "  + withAdjoint[(0.04), pairCreation[d[1], d[2], UP, DO]]\n"
+            "  + (0.1) number[d[2], UP]\n"
+            "  + withAdjoint[(0.04), pairCreation[d[2], d[1], UP, DO]]\n"
+            "  + (-0.2) number[d[1], DO]\n"
+            "  + withAdjoint[(0.03), hoppingElement[d[2], d[1], DO, DO]]\n"
+            "  + (0.1) number[d[2], DO];\n");
+  // A hole before a particle in the block: the same operators
+  models::block_structure_t const reversed{{"x", 1, {{0, models::spin_t::down, true}, {0, models::spin_t::up, false}}}};
+  EXPECT_EQ(hloc_text({{"x", m2(0.1, dcomplex(0.05, 0.02), dcomplex(0.05, -0.02), -0.2)}}, reversed, {"d[]"}),
+            "Hloc = (-0.1) number[d[], DO]\n"
+            "  + withAdjoint[(0.05 - 0.02 I), pairCreation[d[], d[], UP, DO]]\n"
+            "  + (-0.2) number[d[], UP];\n");
 }
 
 // The correlators of every element of every block, and χ of every pair of orbitals
@@ -398,6 +454,43 @@ TEST(Files, TwoOrbitals) {
   EXPECT_FALSE(contains(q.at("ops"), "_im")) << q.at("ops");
 }
 
+// SPSU2: Hloc of the spin-symmetric part of h_loc, chain.dat in spin modes; the solve refused
+TEST(Files, Nambu) {
+  auto S           = make_solver("SIAM", "SPSU2");
+  auto const chain = nambu_chain(S.chain_modes());
+  auto const files = S.calculation(chain, params({{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(-0.1, 0.05, 0.05, 0.1 + 2e-12)}}));
+  auto const x     = (-0.1 - (0.1 + 2e-12)) / 2;
+  EXPECT_TRUE(contains(files.model,
+                       "Hloc = " + wl_number(x) + " number[d[], UP]\n  + withAdjoint[(0.05), pairCreation[d[], d[], UP, DO]]\n  + " + wl_number(x)
+                          + " number[d[], DO];\n"))
+     << files.model;
+  auto const p = nrg::read_parameter_sections(files.param, "param").at("param");
+  EXPECT_EQ(p.at("symtype"), "SPSU2");
+  EXPECT_EQ(p.at("chain_file"), "chain.dat");
+  EXPECT_FALSE(p.contains("options"));
+  scratch_dir const scratch("nambu-files");
+  write_calculation(scratch.path.string(), files, chain.chain);
+  auto const text = read(scratch.path / "chain.dat");
+  EXPECT_TRUE(contains(text, "version=2")) << text;
+
+  auto e = error_of([&] { S.calculation(chain, params({{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(-0.1, 0.05, 0.05, 0.08)}})); });
+  EXPECT_TRUE(contains(e, "h_loc: symtype=SPSU2 is spin symmetric")) << e;
+  e = error_of([&] { S.solve_chain(chain, params({{"U1", 0.5}, {"eps1", -0.25}})); });
+  EXPECT_TRUE(contains(e, "symtype=SPSU2: the solve is not implemented for this symmetry type")) << e;
+
+  // SPU1 admits the field; U1 with a complex spin-flip term is a complex run
+  auto T = make_solver("SIAM", "SPU1");
+  auto const spu1 = T.calculation(nambu_chain(T.chain_modes()), params({{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(-0.1, 0.05, 0.05, 0.08)}}));
+  EXPECT_TRUE(contains(spu1.model, "(-0.08) number[d[], DO]")) << spu1.model;
+  EXPECT_EQ(nrg::read_parameter_sections(spu1.param, "param").at("param").at("symtype"), "SPU1");
+  auto U = make_solver("SIAM", "U1");
+  auto const u1 = U.calculation(test_chain(U.chain_modes()), params({{"U1", 0.5}, {"eps1", -0.25}}, {{"ud", m2(-0.1, dcomplex(0, 0.02), dcomplex(0, -0.02), -0.1)}}));
+  EXPECT_TRUE(contains(u1.model, "withAdjoint[(0.02 I), hoppingElement[d[], d[], UP, DO]]")) << u1.model;
+  auto const q = nrg::read_parameter_sections(u1.param, "param").at("param");
+  EXPECT_EQ(q.at("symtype"), "U1");
+  EXPECT_EQ(q.at("options"), "COMPLEX");
+}
+
 TEST(Files, Refused) {
   auto S           = make_solver("SIAM", "QS");
   auto const chain = test_chain(S.chain_modes());
@@ -431,6 +524,7 @@ TEST(Seed, Models) {
     std::map<std::string, double> parameters;
     h_loc_t h_loc;
     std::vector<std::string> operators; // some that data must hold
+    std::vector<std::string> requested = {}; // all of modeloperators.m if empty
   };
   std::vector<case_t> const cases = {
      {"SIAM", "QS", {{"U1", 0.5}, {"eps1", -0.25}}, {{"imp", m1(0.01)}}, {"n_d", "hop0", "SigmaHartree_d"}},
@@ -441,13 +535,23 @@ TEST(Seed, Models) {
       {{"imp", m2(0, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}},
       {"n_d1", "n_d2^2", "S_d1S_d2", "n_d1n_d2", "SigmaHartree_d1_d2", "SigmaHartree_d1_d2_im"}},
      {"Holstein", "QS", {{"U1", 0.5}, {"eps1", -0.25}, {"omega", 0.1}, {"g1", 0.05}, {"n1", 1}, {"Nph", 4}}, {}, {"n_d", "nph", "displ", "aan"}},
+     // U1: the singlets only (nrginit++ takes a doublet in U1 as one operator, not an orbital)
+     {"SIAM", "U1", {{"U1", 0.5}, {"eps1", -0.25}}, {{"ud", m2(0.01, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01), -0.01)}}, {"n_d", "hop0"},
+      {"n_d", "n_d^2", "hop0"}},
+     {"SIAM", "SPSU2", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, -0.01)}}, {"n_d", "A_d", "hop0"}},
+     {"SIAM", "SPU1", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, 0.02)}}, {"n_d", "A_d", "hop0"}},
+     {"2orb-UJ", "SPSU2",
+      {{"U1", 0.5}, {"U2", 0.5}, {"U12", 0.3}, {"J12", 0.1}, {"eps1", -0.4}, {"eps2", -0.4}},
+      {{"nambu", nambu(m2(-0.02, dcomplex(0.03, 0.01), dcomplex(0.03, -0.01), 0.01), m2(-0.02, dcomplex(0.03, 0.01), dcomplex(0.03, -0.01), 0.01),
+                       m2(0.05, 0.04, 0.04, 0.02))}},
+      {"n_d1", "A_d2", "S_d1S_d2"}},
   };
   for (auto const &c : cases) {
     auto const label = c.model + " " + c.symtype;
     scratch_dir const scratch(c.model + "-" + c.symtype);
     auto S = make_solver(c.model, c.symtype);
     std::string data;
-    auto const e = error_of([&] { data = seed(S, params(c.parameters, c.h_loc), scratch.path); });
+    auto const e = error_of([&] { data = seed(S, params(c.parameters, c.h_loc), scratch.path, c.requested); });
     ASSERT_EQ(e, "") << label << ": " << read(scratch.path / "seed.log");
     for (auto const &op : c.operators) EXPECT_TRUE(has_operator(data, op)) << label << ": " << op;
   }

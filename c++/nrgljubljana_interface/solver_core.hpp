@@ -172,7 +172,8 @@ namespace nrgljubljana_interface {
      */
     twist_result_t solve_chain(twist_chain_t const &chain, solve_params_t const &solve_params, options_t const &options = {});
 
-    /// The files solve_chain writes for the chain, without writing them
+    /// The files solve_chain writes for the chain, without writing them; for every symmetry type, also those whose
+    /// solve is not implemented
     C2PY_IGNORE calculation_files_t calculation(twist_chain_t const &chain, solve_params_t const &solve_params, options_t const &options = {});
 
     /**

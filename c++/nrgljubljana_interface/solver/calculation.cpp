@@ -239,7 +239,7 @@ namespace nrgljubljana_interface {
     return t;
   }
 
-  h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype, double tolerance) {
+  checked_h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype, double tolerance) {
     std::string const pre = "h_loc: ";
     if (not(std::isfinite(tolerance) and tolerance >= 0)) throw std::invalid_argument(pre + "symmetry_tolerance must be finite and >= 0");
     std::vector<std::string> names;
@@ -247,10 +247,10 @@ namespace nrgljubljana_interface {
     for (auto const &[name, m] : h_loc)
       if (std::find(names.begin(), names.end(), name) == names.end())
         throw std::invalid_argument(pre + name + " is not a block (blocks: " + join(names, ", ") + ")");
-    h_loc_t result;
+    checked_h_loc_t result;
     for (auto const &b : blocks) {
       auto const n = long(b.components.size());
-      auto &h      = result[b.name];
+      auto &h      = result.h_loc[b.name];
       h            = nda::matrix<std::complex<double>>::zeros({n, n});
       auto const it = h_loc.find(b.name);
       if (it == h_loc.end()) continue;
@@ -269,11 +269,13 @@ namespace nrgljubljana_interface {
                                         + to_string(block_element_t{b.name, j, i}) + " differ by " + dmft::detail::number(d) + " from conjugates, "
                                         + dmft::detail::number(d / largest) + " of the largest element of " + b.name + " (symmetry_tolerance "
                                         + dmft::detail::number(tolerance) + ")");
+          if (d > 0) result.deviation = std::max(result.deviation, d / largest);
           h(i, j) = (m(i, j) + std::conj(m(j, i))) / 2.0;
         }
       if (symtype == "ISO" and largest > 0)
         throw std::invalid_argument(pre + "symtype=ISO admits no one-body term (it breaks the isospin symmetry); " + b.name + " is nonzero");
-      if (symtype == "SPSU2")
+      if (symtype == "SPSU2") {
+        auto symmetric = h;
         for (long i = 0; i < n; ++i)
           for (long j = 0; j < n; ++j) {
             auto const p = models::spin_partner(i, j, n / 2);
@@ -283,7 +285,11 @@ namespace nrgljubljana_interface {
                                           + " = " + (p.sign < 0 ? "-" : "") + "conj(" + to_string(block_element_t{b.name, p.i, p.j})
                                           + "), but they differ by " + dmft::detail::number(d) + ", " + dmft::detail::number(d / largest)
                                           + " of the largest element of " + b.name + " (symmetry_tolerance " + dmft::detail::number(tolerance) + ")");
+            if (d > 0) result.deviation = std::max(result.deviation, d / largest);
+            symmetric(i, j) = (h(i, j) + p.sign * std::conj(h(p.i, p.j))) / 2.0;
           }
+        h = symmetric;
+      }
     }
     return result;
   }
@@ -301,11 +307,19 @@ namespace nrgljubljana_interface {
           auto const &cj = b.components[j];
           auto const oi  = orbitals.at(ci.orbital);
           auto const oj  = orbitals.at(cj.orbital);
-          if (i == j) {
-            auto const spins = spins_of(ci.spin);
-            terms.push_back(wl_number(e.real()) + " number[" + oi + (spins.size() == 1 ? ", " + spins.front() : "") + "]");
+          auto const si = spins_of(ci.spin), sj = spins_of(cj.spin);
+          if (ci.hole and cj.hole) {
+            if (i == j)
+              terms.push_back(wl_number(-e.real()) + " number[" + oi + ", " + si.front() + "]");
+            else
+              terms.push_back("withAdjoint[" + wl_number(-e) + ", hoppingElement[" + oj + ", " + oi + ", " + sj.front() + ", " + si.front() + "]]");
+          } else if (cj.hole) {
+            terms.push_back("withAdjoint[" + wl_number(e) + ", pairCreation[" + oi + ", " + oj + ", " + si.front() + ", " + sj.front() + "]]");
+          } else if (ci.hole) {
+            terms.push_back("withAdjoint[" + wl_number(std::conj(e)) + ", pairCreation[" + oj + ", " + oi + ", " + sj.front() + ", " + si.front() + "]]");
+          } else if (i == j) {
+            terms.push_back(wl_number(e.real()) + " number[" + oi + (si.size() == 1 ? ", " + si.front() : "") + "]");
           } else {
-            auto const si = spins_of(ci.spin), sj = spins_of(cj.spin);
             for (std::size_t s = 0; s < si.size(); ++s)
               terms.push_back("withAdjoint[" + wl_number(e) + ", hoppingElement[" + oi + ", " + oj + ", " + si[s] + ", " + sj.at(s) + "]]");
           }

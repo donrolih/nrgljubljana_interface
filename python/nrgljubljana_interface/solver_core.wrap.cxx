@@ -237,7 +237,8 @@ the script route raises each element of −Im Δ below it).)DOC";
 constexpr auto _c2py_doc_member_19 =
    R"DOC(How far h_loc may depart from Hermiticity, and h_loc and Γ = (Δ† − Δ)/2i from the symmetry the symmetry type
 implies (SPSU2: spin symmetry in the Nambu block), relative to the largest element of the block; beyond it the
-solve is refused, naming the element. Below it the chain is made of the symmetric part of Γ.)DOC";
+solve is refused, naming the element. Below it the chain is made of the symmetric part of Γ, and the
+Hamiltonian of the symmetric part of h_loc.)DOC";
 constexpr auto _c2py_doc_member_20 = R"DOC(Model parameters (name to value map, e.g. U1, eps1).)DOC";
 constexpr auto _c2py_doc_member_21 =
    R"DOC(A local one-body term added to the model's Hamiltonian: block name to a Hermitian matrix of the block's size
