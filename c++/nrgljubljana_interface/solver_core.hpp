@@ -145,8 +145,11 @@ namespace nrgljubljana_interface {
      * @brief The Wilson chain of each twist, from Delta_w.
      *
      * @details Γ of the bath-coupled components of Delta_w (rows and columns of side-coupled orbitals must be zero),
-     * made causal with Gamma_floor, over the modes of the chain (QS, ISO: imp[k]; QSZ: up[k], dn[k]), discretized
-     * for each z of the options (i/Nz if none are given). Collective over the solver's ranks: rank 0 discretizes and
+     * of its part with the symmetry of the symmetry type (SPSU2: spin symmetric; a deviation beyond
+     * symmetry_tolerance is refused), made causal with Gamma_floor, over the modes of the chain (QS, ISO: imp[k];
+     * QSZ: up[k], dn[k]; U1: ud[k], ud[n + k], orbital k spin up and down; SPSU2, SPU1: nambu[k], nambu[n + k], the
+     * particle and the hole of orbital k, discretized in the nambu gauge, the chain in spin modes), discretized for
+     * each z of the options (i/Nz if none are given). Collective over the solver's ranks: rank 0 discretizes and
      * broadcasts the chains.
      *
      * @param solve_params Parameters of the solve (Lambda, Nz, Tmin, bandrescale, Gamma_floor, ...).
@@ -257,6 +260,9 @@ namespace nrgljubljana_interface {
       nrg_params_t saved;
       ~restore_nrg_params_t() { target = saved; }
     };
+
+    // Refuse a symmetry type whose solve is not implemented
+    void check_solvable() const;
 
     // The options and the solve parameters of a call, checked; bandrescale resolved
     void prepare(solve_params_t const &sp, options_t const &opts);

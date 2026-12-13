@@ -132,6 +132,7 @@ namespace nrgljubljana_interface {
         long complex = c.complex ? 1 : 0;
         mpi::broadcast(complex, comm, 0);
         c.complex = complex != 0;
+        mpi::broadcast(c.anomalous_coupling, comm, 0);
         broadcast_matrix(c.V, comm);
         broadcast_matrices(c.E, comm);
         broadcast_matrices(c.T, comm);
@@ -301,9 +302,12 @@ namespace nrgljubljana_interface {
     return models::component_labels(blocks_, labels);
   }
 
-  void solver_core::prepare(solve_params_t const &sp, options_t const &opts) {
+  void solver_core::check_solvable() const {
     if (not models::solvable(constr_params.symtype))
       TRIQS_RUNTIME_ERROR << "symtype=" << constr_params.symtype << ": the solve is not implemented for this symmetry type";
+  }
+
+  void solver_core::prepare(solve_params_t const &sp, options_t const &opts) {
     options = opts;
     try {
       validate_options(options, correlator_table_);
@@ -328,7 +332,8 @@ namespace nrgljubljana_interface {
     r.z                  = z;
     r.complete_z_average = complete_z_average(z, sp.Nz);
     // What the causal projection of Γ changed, from Delta_w as the chains are discretized
-    auto const projection     = chain_gamma(Delta_w, blocks_, modes_, last_solve_params->Gamma_floor).projection;
+    auto const symmetric      = symmetric_part(Delta_w, blocks_, constr_params.symtype, last_solve_params->symmetry_tolerance);
+    auto const projection     = chain_gamma(symmetric.Delta, blocks_, modes_, last_solve_params->Gamma_floor).projection;
     r.Gamma_projected_points  = projection.projected_points;
     r.Gamma_largest_violation = projection.largest_violation;
     return r;
@@ -348,6 +353,7 @@ namespace nrgljubljana_interface {
   void solver_core::solve(solve_params_t const &sp, options_t const &opts) {
     namespace fs = std::filesystem;
     restore_nrg_params_t const restore{nrg_params, nrg_params};
+    check_solvable();
     prepare(sp, opts);
     auto const z = twist_values(options, sp.Nz);
     result.reset();
@@ -464,8 +470,8 @@ namespace nrgljubljana_interface {
   }
 
   std::vector<twist_chain_t> solver_core::chains(std::vector<double> const &z, std::string const &log_file) {
-    check_symmetry(Delta_w, blocks_, constr_params.symtype, last_solve_params->symmetry_tolerance);
-    auto const gamma = chain_gamma(Delta_w, blocks_, modes_, last_solve_params->Gamma_floor);
+    auto const symmetric = symmetric_part(Delta_w, blocks_, constr_params.symtype, last_solve_params->symmetry_tolerance);
+    auto const gamma     = chain_gamma(symmetric.Delta, blocks_, modes_, last_solve_params->Gamma_floor);
     unsigned longest = 0;
     nrg::param_section_t param;
     for (auto const x : z) {
@@ -476,6 +482,10 @@ namespace nrgljubljana_interface {
     }
     param["Nmax"] = std::to_string(longest);
     param["mMAX"] = std::to_string(std::max(80u, 2 * longest));
+    // Blocks with holes are Nambu blocks: their chain is built in the nambu gauge and written in spin modes
+    for (auto const &b : blocks_)
+      for (auto const &c : b.components)
+        if (c.hole) param["chain_gauge"] = "nambu";
     nrg::validate_chain_parameters(param);
     std::vector<twist_chain_t> result;
     for (auto &c : nrg::discretize(gamma.gamma, param, z, longest, log_file)) result.push_back({std::move(c), modes_});
@@ -538,6 +548,7 @@ namespace nrgljubljana_interface {
 
   calculation_files_t solver_core::calculation(twist_chain_t const &chain, solve_params_t const &sp, options_t const &opts) {
     restore_nrg_params_t const restore{nrg_params, nrg_params};
+    check_solvable();
     prepare(sp, opts);
     calculation_files_t files;
     try {
@@ -549,6 +560,7 @@ namespace nrgljubljana_interface {
   twist_result_t solver_core::solve_chain(twist_chain_t const &chain, solve_params_t const &sp, options_t const &opts) {
     namespace fs = std::filesystem;
     restore_nrg_params_t const restore{nrg_params, nrg_params};
+    check_solvable();
     prepare(sp, opts);
     calculation_files_t files;
     try {
@@ -567,6 +579,7 @@ namespace nrgljubljana_interface {
   }
 
   result_t solver_core::process(std::vector<twist_result_t> const &results, solve_params_t const &sp, options_t const &opts) {
+    check_solvable();
     prepare(sp, opts);
     std::vector<double> z;
     for (auto const &t : results) z.push_back(t.z);

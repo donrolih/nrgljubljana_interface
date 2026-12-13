@@ -110,10 +110,11 @@ namespace nrgljubljana_interface {
     return result;
   }
 
-  void check_symmetry(g_w_t const &Delta, models::block_structure_t const &blocks, std::string const &symtype, double tolerance) {
+  symmetric_part_t symmetric_part(g_w_t const &Delta, models::block_structure_t const &blocks, std::string const &symtype, double tolerance) {
     std::string const pre = "Δ: ";
     if (not(std::isfinite(tolerance) and tolerance >= 0)) throw std::invalid_argument(pre + "symmetry_tolerance must be finite and >= 0");
-    if (symtype != "SPSU2") return;
+    symmetric_part_t result{Delta, 0.0};
+    if (symtype != "SPSU2") return result;
     if (not has_blocks(Delta, blocks)) throw std::invalid_argument(pre + "Δ does not have the blocks of G");
     for (long b = 0; b < long(blocks.size()); ++b) {
       auto const &name = blocks[b].name;
@@ -142,8 +143,17 @@ namespace nrgljubljana_interface {
                                           + "), but they differ by " + dmft::detail::number(deviation) + ", "
                                           + dmft::detail::number(deviation / largest) + " of the largest element of Γ of " + name
                                           + " (symmetry_tolerance " + dmft::detail::number(tolerance) + ")");
+            if (deviation > 0) result.deviation = std::max(result.deviation, deviation / largest);
+          }
+      auto &s = result.Delta[b].data();
+      for (long k = 0; k < N; ++k)
+        for (long i = 0; i < n; ++i)
+          for (long j = 0; j < n; ++j) {
+            auto const p = models::spin_partner(i, j, n / 2);
+            s(k, i, j)   = (d(k, i, j) + p.sign * std::conj(d(N - 1 - k, p.i, p.j))) / 2.0;
           }
     }
+    return result;
   }
 
 } // namespace nrgljubljana_interface

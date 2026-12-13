@@ -28,6 +28,9 @@ namespace nrgljubljana_interface::nrg {
     std::string gauge = {};
     /// Whether the chain has imaginary parts (a complex Γ)
     bool complex = false;
+    /// In the nambu gauge: the largest particle-hole element of V, relative to its largest element, left out of V (the
+    /// error of the star; an anomalous hybridization of Γ is refused by mixchain)
+    double anomalous_coupling = 0;
     nda::matrix<std::complex<double>> V = {};
     std::vector<nda::matrix<std::complex<double>>> E = {}, T = {};
     std::vector<std::vector<long>> blocks = {};

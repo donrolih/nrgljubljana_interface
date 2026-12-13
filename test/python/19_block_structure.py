@@ -2,7 +2,7 @@
 
 import unittest
 
-from nrgljubljana_interface import Solver
+from nrgljubljana_interface import Solver, SemiCircular
 
 
 class test_block_structure(unittest.TestCase):
@@ -29,6 +29,19 @@ class test_block_structure(unittest.TestCase):
     def test_renamed(self):
         S = self.solver("SPSU2", block_names={"nambu": "sc"})
         self.assertEqual(list(S.components().keys()), ["sc"])
+
+    def test_discretize_nambu(self):
+        # A normal bath in the Nambu block (the identity times a semicircle): a chain in the nambu gauge
+        S = self.solver("SPSU2")
+        S.Delta_w["nambu"] << 0.1 * SemiCircular(1.0)
+        chains = S.discretize(Lambda=4.0, Nz=1, Tmin=1e-3, symmetry_tolerance=1e-10,
+                              model_parameters={"U1": 0.5, "eps1": -0.25})
+        self.assertEqual(len(chains), 1)
+        self.assertEqual([(m.block, m.index) for m in chains[0].modes], [("nambu", 0), ("nambu", 1)])
+        c = chains[0].chain
+        self.assertEqual(c.gauge, "nambu")
+        self.assertEqual(c.modes, 2)
+        self.assertLessEqual(c.anomalous_coupling, 1e-10)
 
     def test_solve_refused(self):
         S = self.solver("SPSU2")

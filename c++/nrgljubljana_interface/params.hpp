@@ -102,7 +102,7 @@ namespace nrgljubljana_interface {
 
     /// How far h_loc may depart from Hermiticity, and h_loc and Γ = (Δ† − Δ)/2i from the symmetry the symmetry type
     /// implies (SPSU2: spin symmetry in the Nambu block), relative to the largest element of the block; beyond it the
-    /// solve is refused, naming the element.
+    /// solve is refused, naming the element. Below it the chain is made of the symmetric part of Γ.
     double symmetry_tolerance = 1e-10;
 
     /// Model parameters (name to value map, e.g. U1, eps1).

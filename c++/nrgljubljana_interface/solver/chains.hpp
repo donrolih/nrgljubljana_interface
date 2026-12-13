@@ -42,15 +42,23 @@ namespace nrgljubljana_interface {
    */
   chain_gamma_t chain_gamma(g_w_t const &Delta, models::block_structure_t const &blocks, std::vector<models::chain_mode_t> const &modes, double floor);
 
+  /// Δ with the symmetry of the symmetry type, and how far the given Δ departs from it
+  struct symmetric_part_t {
+    g_w_t Delta;
+    /// The largest deviation of Γ from the symmetry, relative to the largest element of Γ in its block
+    double deviation = 0;
+  };
+
   /**
-   * Refuses a Δ whose spectrum Γ = (Δ† − Δ)/2i, which the chain is made of, lacks the symmetry the symmetry type
-   * implies, beyond the tolerance relative to the largest element of Γ in its block (over all frequencies). SPSU2:
-   * spin symmetric, Γ(ω) = −J conj(Γ(−ω)) J in each Nambu block (models::spin_partner with the opposite sign: Γ of the
-   * holes at ω is Γ of the particles at −ω, transposed, and the anomalous part that of singlet pairing); the other
-   * symmetry types have nothing to check here. Throws std::invalid_argument naming the element, the frequency and the
-   * deviation, for Δ without the blocks, on a mesh not symmetric in ω, or for a tolerance that is negative or not
-   * finite.
+   * The part of Δ with the symmetry the symmetry type implies, checked on its spectrum Γ = (Δ† − Δ)/2i, which the
+   * chain is made of. SPSU2: spin symmetric, Δ(ω) = J conj(Δ(−ω)) J in each Nambu block, so that
+   * Γ(ω) = −J conj(Γ(−ω)) J (models::spin_partner: Γ of the holes at ω is Γ of the particles at −ω, transposed, and the
+   * anomalous part that of singlet pairing); the symmetric part is (Δ(ω) + J conj(Δ(−ω)) J)/2. The other symmetry types
+   * have nothing to check here: Δ as given, deviation 0. A deviation of Γ beyond the tolerance, relative to the largest
+   * element of Γ in its block (over all frequencies), is refused. Throws std::invalid_argument naming the element, the
+   * frequency and the deviation, for Δ without the blocks, on a mesh not symmetric in ω, or for a tolerance that is
+   * negative or not finite.
    */
-  void check_symmetry(g_w_t const &Delta, models::block_structure_t const &blocks, std::string const &symtype, double tolerance);
+  symmetric_part_t symmetric_part(g_w_t const &Delta, models::block_structure_t const &blocks, std::string const &symtype, double tolerance);
 
 } // namespace nrgljubljana_interface

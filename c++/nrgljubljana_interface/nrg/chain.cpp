@@ -29,14 +29,15 @@ namespace nrgljubljana_interface::nrg {
 
     wilson_chain_t convert(NRG::Workflow::WilsonChain const &c, bool complex) {
       wilson_chain_t result;
-      result.z           = c.z;
-      result.Lambda      = c.Lambda;
-      result.bandrescale = c.bandrescale;
-      result.modes       = c.channels;
-      result.nmax        = c.nmax;
-      result.gauge       = c.gauge;
-      result.complex     = complex;
-      result.V           = convert(c.V);
+      result.z                  = c.z;
+      result.Lambda             = c.Lambda;
+      result.bandrescale        = c.bandrescale;
+      result.modes              = c.channels;
+      result.nmax               = c.nmax;
+      result.gauge              = c.gauge;
+      result.complex            = complex;
+      result.anomalous_coupling = c.anomalous_coupling;
+      result.V                  = convert(c.V);
       for (auto const &m : c.E) result.E.push_back(convert(m));
       for (auto const &m : c.T) result.T.push_back(convert(m));
       for (auto const &b : c.blocks) result.blocks.emplace_back(b.begin(), b.end());
@@ -78,6 +79,7 @@ namespace nrgljubljana_interface::nrg {
     h5::write(grp, "nmax", c.nmax);
     h5::write(grp, "gauge", c.gauge);
     h5::write(grp, "complex", long(c.complex));
+    h5::write(grp, "anomalous_coupling", c.anomalous_coupling);
     h5::write(grp, "V", c.V);
     write_matrices(grp, "E", c.E);
     write_matrices(grp, "T", c.T);
@@ -100,7 +102,9 @@ namespace nrgljubljana_interface::nrg {
     h5::read(grp, "gauge", c.gauge);
     long complex = 0;
     h5::read(grp, "complex", complex);
-    c.complex = complex != 0;
+    c.complex            = complex != 0;
+    c.anomalous_coupling = 0; // absent in files written before it existed, which hold no Nambu chains
+    if (grp.has_key("anomalous_coupling")) h5::read(grp, "anomalous_coupling", c.anomalous_coupling);
     h5::read(grp, "V", c.V);
     read_matrices(grp, "E", c.E);
     read_matrices(grp, "T", c.T);
@@ -157,13 +161,14 @@ namespace nrgljubljana_interface::nrg {
 
   void write_chain_file(wilson_chain_t const &chain, std::string const &path) {
     NRG::Workflow::WilsonChain c;
-    c.z           = chain.z;
-    c.Lambda      = chain.Lambda;
-    c.bandrescale = chain.bandrescale;
-    c.channels    = unsigned(chain.modes);
-    c.nmax        = unsigned(chain.nmax);
-    c.gauge       = chain.gauge;
-    c.V           = convert(chain.V, chain.complex);
+    c.z                  = chain.z;
+    c.Lambda             = chain.Lambda;
+    c.bandrescale        = chain.bandrescale;
+    c.channels           = unsigned(chain.modes);
+    c.nmax               = unsigned(chain.nmax);
+    c.gauge              = chain.gauge;
+    c.anomalous_coupling = chain.anomalous_coupling;
+    c.V                  = convert(chain.V, chain.complex);
     for (auto const &m : chain.E) c.E.push_back(convert(m, chain.complex));
     for (auto const &m : chain.T) c.T.push_back(convert(m, chain.complex));
     for (auto const &b : chain.blocks) c.blocks.emplace_back(b.begin(), b.end());
