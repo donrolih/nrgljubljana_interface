@@ -173,8 +173,8 @@ message(STATUS "MPIEXEC_POSTFLAGS: ${MPIEXEC_POSTFLAGS}")
 add_subdirectory(deps)
 
 # NRG Ljubljana source, fetched below; the library also reports it (nrg::revision)
-set(NRGLJUBLJANA_REPOSITORY rokzitko/nrgljubljana)
-set(NRGLJUBLJANA_GIT_TAG 940066a665cb3ede99898c6ff810195f53c94c0e)
+set(NRGLJUBLJANA_REPOSITORY donrolih/nrgljubljana)
+set(NRGLJUBLJANA_GIT_TAG 2c4d6de13d5d245c0548bda3abc1d292645a6894)
 
 # Build and install the library
 add_subdirectory(c++/${PROJECT_NAME})
