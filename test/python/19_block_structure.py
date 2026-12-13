@@ -56,6 +56,10 @@ class test_block_structure(unittest.TestCase):
             self.assertLess(abs(G[:, 0, 1]).max(), 1e-4 * abs(G[:, 0, 0]).max(), symtype)
             self.assertLess(abs(G[:, 1, 0]).max(), 1e-4 * abs(G[:, 0, 0]).max(), symtype)
             self.assertEqual(S.Sigma_w[block].data.shape[1:], (2, 2), symtype)
+            r = S.last_result()
+            self.assertLessEqual(r.Gamma_symmetry_deviation, 1e-12, symtype)
+            self.assertEqual(r.h_loc_symmetry_deviation, 0.0, symtype)
+            self.assertLessEqual(r.twists[0].anomalous_coupling, 1e-10, symtype)
 
 
 if __name__ == '__main__':

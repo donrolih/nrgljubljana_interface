@@ -49,6 +49,10 @@ namespace nrgljubljana_interface {
     /// Lowest levels of each NRG step (empty unless options.energies > 0)
     energy_flow_t energy_flow;
 
+    /// The particle-hole part of the chain's impurity coupling V that the chain leaves out, relative to the largest
+    /// element of V (a chain in the nambu gauge; 0 for the others)
+    double anomalous_coupling = 0;
+
     static std::string hdf5_format() { return "NRGLJUBLJANA_INTERFACE_TwistResult"; }
   };
 
@@ -97,6 +101,14 @@ namespace nrgljubljana_interface {
     /// The points (block, frequency) at which an eigenvalue of Γ was raised to the floor, and the largest amount
     long Gamma_projected_points = 0;
     double Gamma_largest_violation = 0;
+
+    /// The largest deviation of Γ from the symmetry of the symmetry type, relative to the largest element of Γ in its
+    /// block; below symmetry_tolerance the chains are made of the symmetric part
+    double Gamma_symmetry_deviation = 0;
+
+    /// The largest deviation of h_loc from Hermiticity and the symmetry of the symmetry type, relative to the largest
+    /// element of its block; below symmetry_tolerance the Hamiltonian has the symmetric part
+    double h_loc_symmetry_deviation = 0;
 
     /// FDM expectation values, averaged over the twists
     std::map<std::string, double> expv;

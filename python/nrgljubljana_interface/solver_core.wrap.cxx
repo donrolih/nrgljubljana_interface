@@ -239,7 +239,8 @@ constexpr auto _c2py_doc_member_19 =
    R"DOC(How far h_loc may depart from Hermiticity, and h_loc and Γ = (Δ† − Δ)/2i from the symmetry the symmetry type
 implies (SPSU2: spin symmetry in the Nambu block), relative to the largest element of the block; beyond it the
 solve is refused, naming the element. Below it the chain is made of the symmetric part of Γ, and the
-Hamiltonian of the symmetric part of h_loc.)DOC";
+Hamiltonian of the symmetric part of h_loc; the result records both deviations (Gamma_symmetry_deviation,
+h_loc_symmetry_deviation).)DOC";
 constexpr auto _c2py_doc_member_20 = R"DOC(Model parameters (name to value map, e.g. U1, eps1).)DOC";
 constexpr auto _c2py_doc_member_21 =
    R"DOC(A local one-body term added to the model's Hamiltonian: block name to a Hermitian matrix of the block's size
@@ -1924,6 +1925,7 @@ static int synth_constructor_14(PyObject *self, PyObject *args, PyObject *kwargs
   de("customfdm", self_c.customfdm, false);
   de("tdfdm", self_c.tdfdm, false);
   de("energy_flow", self_c.energy_flow, false);
+  de("anomalous_coupling", self_c.anomalous_coupling, true);
   return de.check();
 }
 
@@ -1951,12 +1953,14 @@ energy_flow : {par_6}
 
 z : {par_7}, default=1
 
+anomalous_coupling : {par_8}, default=0
+
 )DOC",
    "par",
    {c2py::python_typename<std::string>(), c2py::python_typename<std::map<std::string, nrgljubljana_interface::nrg::spectrum_bins_t>>(),
     c2py::python_typename<nrgljubljana_interface::nrg::step_table_t>(), c2py::python_typename<nrgljubljana_interface::nrg::step_table_t>(),
     c2py::python_typename<std::map<std::string, double>>(), c2py::python_typename<std::map<std::string, double>>(),
-    c2py::python_typename<nrgljubljana_interface::nrg::energy_flow_t>(), c2py::python_typename<double>()});
+    c2py::python_typename<nrgljubljana_interface::nrg::energy_flow_t>(), c2py::python_typename<double>(), c2py::python_typename<double>()});
 
 // ----- Method table ----
 template <>
@@ -1975,17 +1979,21 @@ constexpr auto _c2py_doc_member_166 = R"DOC(Thermodynamics per NRG step (td))DOC
 constexpr auto _c2py_doc_member_167 = R"DOC(FDM expectation values (customfdm))DOC";
 constexpr auto _c2py_doc_member_168 = R"DOC(FDM thermodynamics (tdfdm))DOC";
 constexpr auto _c2py_doc_member_169 = R"DOC(Lowest levels of each NRG step (empty unless options.energies > 0))DOC";
+constexpr auto _c2py_doc_member_170 =
+   R"DOC(The particle-hole part of the chain's impurity coupling V that the chain leaves out, relative to the largest
+element of V (a chain in the nambu gauge; 0 for the others))DOC";
 static PyObject *prop_get_dict_14(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_14> *)self)->_c);
   c2py::pydict dic;
-  dic["z"]           = self_c.z;
-  dic["param"]       = self_c.param;
-  dic["spectra"]     = self_c.spectra;
-  dic["custom"]      = self_c.custom;
-  dic["td"]          = self_c.td;
-  dic["customfdm"]   = self_c.customfdm;
-  dic["tdfdm"]       = self_c.tdfdm;
-  dic["energy_flow"] = self_c.energy_flow;
+  dic["z"]                  = self_c.z;
+  dic["param"]              = self_c.param;
+  dic["spectra"]            = self_c.spectra;
+  dic["custom"]             = self_c.custom;
+  dic["td"]                 = self_c.td;
+  dic["customfdm"]          = self_c.customfdm;
+  dic["tdfdm"]              = self_c.tdfdm;
+  dic["energy_flow"]        = self_c.energy_flow;
+  dic["anomalous_coupling"] = self_c.anomalous_coupling;
   return dic.new_ref();
 }
 
@@ -2001,6 +2009,7 @@ constinit PyGetSetDef c2py::tp_getset<_c2py_cls_14>[] = {
    c2py::getsetdef_from_member<&_c2py_cls_14::customfdm, _c2py_cls_14>("customfdm", _c2py_doc_member_167),
    c2py::getsetdef_from_member<&_c2py_cls_14::tdfdm, _c2py_cls_14>("tdfdm", _c2py_doc_member_168),
    c2py::getsetdef_from_member<&_c2py_cls_14::energy_flow, _c2py_cls_14>("energy_flow", _c2py_doc_member_169),
+   c2py::getsetdef_from_member<&_c2py_cls_14::anomalous_coupling, _c2py_cls_14>("anomalous_coupling", _c2py_doc_member_170),
    {"__dict__", (getter)prop_get_dict_14, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -2038,6 +2047,8 @@ static int synth_constructor_15(PyObject *self, PyObject *args, PyObject *kwargs
   de("twists", self_c.twists, false);
   de("Gamma_projected_points", self_c.Gamma_projected_points, true);
   de("Gamma_largest_violation", self_c.Gamma_largest_violation, true);
+  de("Gamma_symmetry_deviation", self_c.Gamma_symmetry_deviation, true);
+  de("h_loc_symmetry_deviation", self_c.h_loc_symmetry_deviation, true);
   de("expv", self_c.expv, false);
   de("tdfdm", self_c.tdfdm, false);
   de("processed", self_c.processed, false);
@@ -2084,6 +2095,10 @@ Gamma_projected_points : {par_14}, default=0
 
 Gamma_largest_violation : {par_15}, default=0
 
+Gamma_symmetry_deviation : {par_16}, default=0
+
+h_loc_symmetry_deviation : {par_17}, default=0
+
 )DOC",
    "par",
    {c2py::python_typename<nrgljubljana_interface::options_t>(), c2py::python_typename<nrgljubljana_interface::solve_params_t>(),
@@ -2092,7 +2107,8 @@ Gamma_largest_violation : {par_15}, default=0
     c2py::python_typename<triqs::mesh::refreq_log>(), c2py::python_typename<std::vector<double>>(),
     c2py::python_typename<std::vector<nrgljubljana_interface::twist_result_t>>(), c2py::python_typename<std::map<std::string, double>>(),
     c2py::python_typename<std::map<std::string, double>>(), c2py::python_typename<std::map<std::string, nrgljubljana_interface::g_w_t>>(),
-    c2py::python_typename<bool>(), c2py::python_typename<long>(), c2py::python_typename<double>()});
+    c2py::python_typename<bool>(), c2py::python_typename<long>(), c2py::python_typename<double>(), c2py::python_typename<double>(),
+    c2py::python_typename<double>()});
 // without_bins
 static auto const _c2py_fun_2 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_15 const &self) -> decltype(auto) { return self.without_bins(); }, "self")};
@@ -2111,42 +2127,50 @@ PyMethodDef c2py::tp_methods<_c2py_cls_15>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_170 = R"DOC(Options of the solve)DOC";
-constexpr auto _c2py_doc_member_171 = R"DOC(Solve parameters, as given)DOC";
-constexpr auto _c2py_doc_member_172 = R"DOC(NRG parameters, as given (the values used for each twist are in its parameter file))DOC";
-constexpr auto _c2py_doc_member_173 = R"DOC(Model, as given at construction)DOC";
-constexpr auto _c2py_doc_member_174 = R"DOC(Symmetry type)DOC";
-constexpr auto _c2py_doc_member_175 = R"DOC(The correlators the model provides: of the processed Green's functions, and of broaden)DOC";
-constexpr auto _c2py_doc_member_176 = R"DOC(NRG Ljubljana source revision)DOC";
-constexpr auto _c2py_doc_member_177 = R"DOC(The solver mesh: of processed, and the default of broaden)DOC";
-constexpr auto _c2py_doc_member_178 = R"DOC(Twist values solved)DOC";
-constexpr auto _c2py_doc_member_179 = R"DOC(Whether z is the full set i/Nz)DOC";
-constexpr auto _c2py_doc_member_180 = R"DOC(Raw data of each twist)DOC";
-constexpr auto _c2py_doc_member_181 =
+constexpr auto _c2py_doc_member_171 = R"DOC(Options of the solve)DOC";
+constexpr auto _c2py_doc_member_172 = R"DOC(Solve parameters, as given)DOC";
+constexpr auto _c2py_doc_member_173 = R"DOC(NRG parameters, as given (the values used for each twist are in its parameter file))DOC";
+constexpr auto _c2py_doc_member_174 = R"DOC(Model, as given at construction)DOC";
+constexpr auto _c2py_doc_member_175 = R"DOC(Symmetry type)DOC";
+constexpr auto _c2py_doc_member_176 = R"DOC(The correlators the model provides: of the processed Green's functions, and of broaden)DOC";
+constexpr auto _c2py_doc_member_177 = R"DOC(NRG Ljubljana source revision)DOC";
+constexpr auto _c2py_doc_member_178 = R"DOC(The solver mesh: of processed, and the default of broaden)DOC";
+constexpr auto _c2py_doc_member_179 = R"DOC(Twist values solved)DOC";
+constexpr auto _c2py_doc_member_180 = R"DOC(Whether z is the full set i/Nz)DOC";
+constexpr auto _c2py_doc_member_181 = R"DOC(Raw data of each twist)DOC";
+constexpr auto _c2py_doc_member_182 =
    R"DOC(The points (block, frequency) at which an eigenvalue of Γ was raised to the floor, and the largest amount)DOC";
-constexpr auto _c2py_doc_member_182 = R"DOC()DOC";
-constexpr auto _c2py_doc_member_183 = R"DOC(FDM expectation values, averaged over the twists)DOC";
-constexpr auto _c2py_doc_member_184 = R"DOC(FDM thermodynamics, averaged over the twists)DOC";
-constexpr auto _c2py_doc_member_185 = R"DOC(Green's function of each broadened correlator (and Sigma, SigmaHartree) on the solver mesh)DOC";
+constexpr auto _c2py_doc_member_183 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_184 =
+   R"DOC(The largest deviation of Γ from the symmetry of the symmetry type, relative to the largest element of Γ in its
+block; below symmetry_tolerance the chains are made of the symmetric part)DOC";
+constexpr auto _c2py_doc_member_185 =
+   R"DOC(The largest deviation of h_loc from Hermiticity and the symmetry of the symmetry type, relative to the largest
+element of its block; below symmetry_tolerance the Hamiltonian has the symmetric part)DOC";
+constexpr auto _c2py_doc_member_186 = R"DOC(FDM expectation values, averaged over the twists)DOC";
+constexpr auto _c2py_doc_member_187 = R"DOC(FDM thermodynamics, averaged over the twists)DOC";
+constexpr auto _c2py_doc_member_188 = R"DOC(Green's function of each broadened correlator (and Sigma, SigmaHartree) on the solver mesh)DOC";
 static PyObject *prop_get_dict_15(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_15> *)self)->_c);
   c2py::pydict dic;
-  dic["options"]                 = self_c.options;
-  dic["solve_params"]            = self_c.solve_params;
-  dic["nrg_params"]              = self_c.nrg_params;
-  dic["model"]                   = self_c.model;
-  dic["symtype"]                 = self_c.symtype;
-  dic["correlator_table"]        = self_c.correlator_table;
-  dic["nrg_revision"]            = self_c.nrg_revision;
-  dic["mesh"]                    = self_c.mesh;
-  dic["z"]                       = self_c.z;
-  dic["complete_z_average"]      = self_c.complete_z_average;
-  dic["twists"]                  = self_c.twists;
-  dic["Gamma_projected_points"]  = self_c.Gamma_projected_points;
-  dic["Gamma_largest_violation"] = self_c.Gamma_largest_violation;
-  dic["expv"]                    = self_c.expv;
-  dic["tdfdm"]                   = self_c.tdfdm;
-  dic["processed"]               = self_c.processed;
+  dic["options"]                  = self_c.options;
+  dic["solve_params"]             = self_c.solve_params;
+  dic["nrg_params"]               = self_c.nrg_params;
+  dic["model"]                    = self_c.model;
+  dic["symtype"]                  = self_c.symtype;
+  dic["correlator_table"]         = self_c.correlator_table;
+  dic["nrg_revision"]             = self_c.nrg_revision;
+  dic["mesh"]                     = self_c.mesh;
+  dic["z"]                        = self_c.z;
+  dic["complete_z_average"]       = self_c.complete_z_average;
+  dic["twists"]                   = self_c.twists;
+  dic["Gamma_projected_points"]   = self_c.Gamma_projected_points;
+  dic["Gamma_largest_violation"]  = self_c.Gamma_largest_violation;
+  dic["Gamma_symmetry_deviation"] = self_c.Gamma_symmetry_deviation;
+  dic["h_loc_symmetry_deviation"] = self_c.h_loc_symmetry_deviation;
+  dic["expv"]                     = self_c.expv;
+  dic["tdfdm"]                    = self_c.tdfdm;
+  dic["processed"]                = self_c.processed;
   return dic.new_ref();
 }
 
@@ -2154,22 +2178,24 @@ static PyObject *prop_get_dict_15(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_15>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_15::options, _c2py_cls_15>("options", _c2py_doc_member_170),
-   c2py::getsetdef_from_member<&_c2py_cls_15::solve_params, _c2py_cls_15>("solve_params", _c2py_doc_member_171),
-   c2py::getsetdef_from_member<&_c2py_cls_15::nrg_params, _c2py_cls_15>("nrg_params", _c2py_doc_member_172),
-   c2py::getsetdef_from_member<&_c2py_cls_15::model, _c2py_cls_15>("model", _c2py_doc_member_173),
-   c2py::getsetdef_from_member<&_c2py_cls_15::symtype, _c2py_cls_15>("symtype", _c2py_doc_member_174),
-   c2py::getsetdef_from_member<&_c2py_cls_15::correlator_table, _c2py_cls_15>("correlator_table", _c2py_doc_member_175),
-   c2py::getsetdef_from_member<&_c2py_cls_15::nrg_revision, _c2py_cls_15>("nrg_revision", _c2py_doc_member_176),
-   c2py::getsetdef_from_member<&_c2py_cls_15::mesh, _c2py_cls_15>("mesh", _c2py_doc_member_177),
-   c2py::getsetdef_from_member<&_c2py_cls_15::z, _c2py_cls_15>("z", _c2py_doc_member_178),
-   c2py::getsetdef_from_member<&_c2py_cls_15::complete_z_average, _c2py_cls_15>("complete_z_average", _c2py_doc_member_179),
-   c2py::getsetdef_from_member<&_c2py_cls_15::twists, _c2py_cls_15>("twists", _c2py_doc_member_180),
-   c2py::getsetdef_from_member<&_c2py_cls_15::Gamma_projected_points, _c2py_cls_15>("Gamma_projected_points", _c2py_doc_member_181),
-   c2py::getsetdef_from_member<&_c2py_cls_15::Gamma_largest_violation, _c2py_cls_15>("Gamma_largest_violation", _c2py_doc_member_182),
-   c2py::getsetdef_from_member<&_c2py_cls_15::expv, _c2py_cls_15>("expv", _c2py_doc_member_183),
-   c2py::getsetdef_from_member<&_c2py_cls_15::tdfdm, _c2py_cls_15>("tdfdm", _c2py_doc_member_184),
-   c2py::getsetdef_from_member<&_c2py_cls_15::processed, _c2py_cls_15>("processed", _c2py_doc_member_185),
+   c2py::getsetdef_from_member<&_c2py_cls_15::options, _c2py_cls_15>("options", _c2py_doc_member_171),
+   c2py::getsetdef_from_member<&_c2py_cls_15::solve_params, _c2py_cls_15>("solve_params", _c2py_doc_member_172),
+   c2py::getsetdef_from_member<&_c2py_cls_15::nrg_params, _c2py_cls_15>("nrg_params", _c2py_doc_member_173),
+   c2py::getsetdef_from_member<&_c2py_cls_15::model, _c2py_cls_15>("model", _c2py_doc_member_174),
+   c2py::getsetdef_from_member<&_c2py_cls_15::symtype, _c2py_cls_15>("symtype", _c2py_doc_member_175),
+   c2py::getsetdef_from_member<&_c2py_cls_15::correlator_table, _c2py_cls_15>("correlator_table", _c2py_doc_member_176),
+   c2py::getsetdef_from_member<&_c2py_cls_15::nrg_revision, _c2py_cls_15>("nrg_revision", _c2py_doc_member_177),
+   c2py::getsetdef_from_member<&_c2py_cls_15::mesh, _c2py_cls_15>("mesh", _c2py_doc_member_178),
+   c2py::getsetdef_from_member<&_c2py_cls_15::z, _c2py_cls_15>("z", _c2py_doc_member_179),
+   c2py::getsetdef_from_member<&_c2py_cls_15::complete_z_average, _c2py_cls_15>("complete_z_average", _c2py_doc_member_180),
+   c2py::getsetdef_from_member<&_c2py_cls_15::twists, _c2py_cls_15>("twists", _c2py_doc_member_181),
+   c2py::getsetdef_from_member<&_c2py_cls_15::Gamma_projected_points, _c2py_cls_15>("Gamma_projected_points", _c2py_doc_member_182),
+   c2py::getsetdef_from_member<&_c2py_cls_15::Gamma_largest_violation, _c2py_cls_15>("Gamma_largest_violation", _c2py_doc_member_183),
+   c2py::getsetdef_from_member<&_c2py_cls_15::Gamma_symmetry_deviation, _c2py_cls_15>("Gamma_symmetry_deviation", _c2py_doc_member_184),
+   c2py::getsetdef_from_member<&_c2py_cls_15::h_loc_symmetry_deviation, _c2py_cls_15>("h_loc_symmetry_deviation", _c2py_doc_member_185),
+   c2py::getsetdef_from_member<&_c2py_cls_15::expv, _c2py_cls_15>("expv", _c2py_doc_member_186),
+   c2py::getsetdef_from_member<&_c2py_cls_15::tdfdm, _c2py_cls_15>("tdfdm", _c2py_doc_member_187),
+   c2py::getsetdef_from_member<&_c2py_cls_15::processed, _c2py_cls_15>("processed", _c2py_doc_member_188),
    {"__dict__", (getter)prop_get_dict_15, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -2227,9 +2253,9 @@ PyMethodDef c2py::tp_methods<_c2py_cls_16>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_186 = R"DOC(Width of the log-Gaussian kernel; unset: alpha of the solve)DOC";
-constexpr auto _c2py_doc_member_187 = R"DOC(Width of the final derivative-of-Fermi pass, in units of T; unset: gamma of the solve)DOC";
-constexpr auto _c2py_doc_member_188 = R"DOC(omega0 = omega0_ratio * T)DOC";
+constexpr auto _c2py_doc_member_189 = R"DOC(Width of the log-Gaussian kernel; unset: alpha of the solve)DOC";
+constexpr auto _c2py_doc_member_190 = R"DOC(Width of the final derivative-of-Fermi pass, in units of T; unset: gamma of the solve)DOC";
+constexpr auto _c2py_doc_member_191 = R"DOC(omega0 = omega0_ratio * T)DOC";
 static PyObject *prop_get_dict_16(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_16> *)self)->_c);
   c2py::pydict dic;
@@ -2243,9 +2269,9 @@ static PyObject *prop_get_dict_16(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_16>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_16::alpha, _c2py_cls_16>("alpha", _c2py_doc_member_186),
-   c2py::getsetdef_from_member<&_c2py_cls_16::gamma, _c2py_cls_16>("gamma", _c2py_doc_member_187),
-   c2py::getsetdef_from_member<&_c2py_cls_16::omega0_ratio, _c2py_cls_16>("omega0_ratio", _c2py_doc_member_188),
+   c2py::getsetdef_from_member<&_c2py_cls_16::alpha, _c2py_cls_16>("alpha", _c2py_doc_member_189),
+   c2py::getsetdef_from_member<&_c2py_cls_16::gamma, _c2py_cls_16>("gamma", _c2py_doc_member_190),
+   c2py::getsetdef_from_member<&_c2py_cls_16::omega0_ratio, _c2py_cls_16>("omega0_ratio", _c2py_doc_member_191),
    {"__dict__", (getter)prop_get_dict_16, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -2527,60 +2553,60 @@ PyMethodDef c2py::tp_methods<_c2py_cls_17>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_189 = R"DOC(Parameters used for the solver construction.)DOC";
-constexpr auto _c2py_doc_member_190 = R"DOC(Low-level NRG parameters.)DOC";
-constexpr auto _c2py_doc_member_191 = R"DOC(Parameters used for the most recent solve process.)DOC";
-constexpr auto _c2py_doc_member_192 = R"DOC(If true, detailed output from NRGLjubljana and its tools is sent to stdout.)DOC";
-constexpr auto _c2py_doc_member_193 = R"DOC(Keep the temporary directories after the calculation.)DOC";
-constexpr auto _c2py_doc_member_194 = R"DOC(The Green's function structure object.)DOC";
-constexpr auto _c2py_doc_member_195 = R"DOC(The hybridization function structure object.)DOC";
-constexpr auto _c2py_doc_member_196 = R"DOC(The susceptibility structure object.)DOC";
-constexpr auto _c2py_doc_member_197 = R"DOC(Logarithmic real-frequency mesh.)DOC";
-constexpr auto _c2py_doc_member_198 = R"DOC(The hybridization function on the real-frequency axis.)DOC";
-constexpr auto _c2py_doc_member_199 = R"DOC(The spectral function :math:`A(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_200 = R"DOC(The spectral function :math:`B_l(\omega)` of the auxiliary correlator :math:`F_l(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_201 = R"DOC(The spectral function :math:`B_r(\omega)` of the auxiliary correlator :math:`F_r(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_202 = R"DOC(The spectral function :math:`C(\omega)` of the auxiliary correlator :math:`I(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_203 = R"DOC(The retarded Green's function :math:`G(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_204 = R"DOC(The auxiliary Green's function :math:`F_l(\omega) = \Sigma(\omega)\, G(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_205 = R"DOC(The auxiliary Green's function :math:`F_r(\omega) = G(\omega)\, \Sigma(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_206 = R"DOC(The auxiliary Green's function :math:`I(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_207 = R"DOC(Constant Hartree shift to the self-energy, stored as a Green's function.)DOC";
-constexpr auto _c2py_doc_member_208 =
+constexpr auto _c2py_doc_member_192 = R"DOC(Parameters used for the solver construction.)DOC";
+constexpr auto _c2py_doc_member_193 = R"DOC(Low-level NRG parameters.)DOC";
+constexpr auto _c2py_doc_member_194 = R"DOC(Parameters used for the most recent solve process.)DOC";
+constexpr auto _c2py_doc_member_195 = R"DOC(If true, detailed output from NRGLjubljana and its tools is sent to stdout.)DOC";
+constexpr auto _c2py_doc_member_196 = R"DOC(Keep the temporary directories after the calculation.)DOC";
+constexpr auto _c2py_doc_member_197 = R"DOC(The Green's function structure object.)DOC";
+constexpr auto _c2py_doc_member_198 = R"DOC(The hybridization function structure object.)DOC";
+constexpr auto _c2py_doc_member_199 = R"DOC(The susceptibility structure object.)DOC";
+constexpr auto _c2py_doc_member_200 = R"DOC(Logarithmic real-frequency mesh.)DOC";
+constexpr auto _c2py_doc_member_201 = R"DOC(The hybridization function on the real-frequency axis.)DOC";
+constexpr auto _c2py_doc_member_202 = R"DOC(The spectral function :math:`A(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_203 = R"DOC(The spectral function :math:`B_l(\omega)` of the auxiliary correlator :math:`F_l(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_204 = R"DOC(The spectral function :math:`B_r(\omega)` of the auxiliary correlator :math:`F_r(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_205 = R"DOC(The spectral function :math:`C(\omega)` of the auxiliary correlator :math:`I(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_206 = R"DOC(The retarded Green's function :math:`G(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_207 = R"DOC(The auxiliary Green's function :math:`F_l(\omega) = \Sigma(\omega)\, G(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_208 = R"DOC(The auxiliary Green's function :math:`F_r(\omega) = G(\omega)\, \Sigma(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_209 = R"DOC(The auxiliary Green's function :math:`I(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_210 = R"DOC(Constant Hartree shift to the self-energy, stored as a Green's function.)DOC";
+constexpr auto _c2py_doc_member_211 =
    R"DOC(The retarded self-energy :math:`\Sigma(\omega)` (computed from :math:`F_l`, :math:`F_r`, :math:`G` and :math:`I`).)DOC";
-constexpr auto _c2py_doc_member_209 = R"DOC(Expectation values of local impurity operators.)DOC";
-constexpr auto _c2py_doc_member_210 = R"DOC(Thermodynamic variables (FDM algorithm).)DOC";
-constexpr auto _c2py_doc_member_211 = R"DOC(Charge susceptibility :math:`\chi_{NN}(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_212 = R"DOC(Spin susceptibility :math:`\chi_{SS}(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_212 = R"DOC(Expectation values of local impurity operators.)DOC";
+constexpr auto _c2py_doc_member_213 = R"DOC(Thermodynamic variables (FDM algorithm).)DOC";
+constexpr auto _c2py_doc_member_214 = R"DOC(Charge susceptibility :math:`\chi_{NN}(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_215 = R"DOC(Spin susceptibility :math:`\chi_{SS}(\omega)`.)DOC";
 
 // ----- Member and property table ----
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_17>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_17::constr_params, _c2py_cls_17>("constr_params", _c2py_doc_member_189),
-   c2py::getsetdef_from_member<&_c2py_cls_17::nrg_params, _c2py_cls_17>("nrg_params", _c2py_doc_member_190),
-   c2py::getsetdef_from_member<&_c2py_cls_17::last_solve_params, _c2py_cls_17>("last_solve_params", _c2py_doc_member_191),
-   c2py::getsetdef_from_member<&_c2py_cls_17::verbose, _c2py_cls_17>("verbose", _c2py_doc_member_192),
-   c2py::getsetdef_from_member<&_c2py_cls_17::keep_temp_dir, _c2py_cls_17>("keep_temp_dir", _c2py_doc_member_193),
-   c2py::getsetdef_from_member<&_c2py_cls_17::gf_struct, _c2py_cls_17>("gf_struct", _c2py_doc_member_194),
-   c2py::getsetdef_from_member<&_c2py_cls_17::Delta_struct, _c2py_cls_17>("Delta_struct", _c2py_doc_member_195),
-   c2py::getsetdef_from_member<&_c2py_cls_17::chi_struct, _c2py_cls_17>("chi_struct", _c2py_doc_member_196),
-   c2py::getsetdef_from_member<&_c2py_cls_17::log_mesh, _c2py_cls_17>("log_mesh", _c2py_doc_member_197),
-   c2py::getsetdef_from_member<&_c2py_cls_17::Delta_w, _c2py_cls_17>("Delta_w", _c2py_doc_member_198),
-   c2py::getsetdef_from_member<&_c2py_cls_17::A_w, _c2py_cls_17>("A_w", _c2py_doc_member_199),
-   c2py::getsetdef_from_member<&_c2py_cls_17::B_l_w, _c2py_cls_17>("B_l_w", _c2py_doc_member_200),
-   c2py::getsetdef_from_member<&_c2py_cls_17::B_r_w, _c2py_cls_17>("B_r_w", _c2py_doc_member_201),
-   c2py::getsetdef_from_member<&_c2py_cls_17::C_w, _c2py_cls_17>("C_w", _c2py_doc_member_202),
-   c2py::getsetdef_from_member<&_c2py_cls_17::G_w, _c2py_cls_17>("G_w", _c2py_doc_member_203),
-   c2py::getsetdef_from_member<&_c2py_cls_17::F_l_w, _c2py_cls_17>("F_l_w", _c2py_doc_member_204),
-   c2py::getsetdef_from_member<&_c2py_cls_17::F_r_w, _c2py_cls_17>("F_r_w", _c2py_doc_member_205),
-   c2py::getsetdef_from_member<&_c2py_cls_17::I_w, _c2py_cls_17>("I_w", _c2py_doc_member_206),
-   c2py::getsetdef_from_member<&_c2py_cls_17::SigmaHartree_w, _c2py_cls_17>("SigmaHartree_w", _c2py_doc_member_207),
-   c2py::getsetdef_from_member<&_c2py_cls_17::Sigma_w, _c2py_cls_17>("Sigma_w", _c2py_doc_member_208),
-   c2py::getsetdef_from_member<&_c2py_cls_17::expv, _c2py_cls_17>("expv", _c2py_doc_member_209),
-   c2py::getsetdef_from_member<&_c2py_cls_17::tdfdm, _c2py_cls_17>("tdfdm", _c2py_doc_member_210),
-   c2py::getsetdef_from_member<&_c2py_cls_17::chi_NN_w, _c2py_cls_17>("chi_NN_w", _c2py_doc_member_211),
-   c2py::getsetdef_from_member<&_c2py_cls_17::chi_SS_w, _c2py_cls_17>("chi_SS_w", _c2py_doc_member_212),
+   c2py::getsetdef_from_member<&_c2py_cls_17::constr_params, _c2py_cls_17>("constr_params", _c2py_doc_member_192),
+   c2py::getsetdef_from_member<&_c2py_cls_17::nrg_params, _c2py_cls_17>("nrg_params", _c2py_doc_member_193),
+   c2py::getsetdef_from_member<&_c2py_cls_17::last_solve_params, _c2py_cls_17>("last_solve_params", _c2py_doc_member_194),
+   c2py::getsetdef_from_member<&_c2py_cls_17::verbose, _c2py_cls_17>("verbose", _c2py_doc_member_195),
+   c2py::getsetdef_from_member<&_c2py_cls_17::keep_temp_dir, _c2py_cls_17>("keep_temp_dir", _c2py_doc_member_196),
+   c2py::getsetdef_from_member<&_c2py_cls_17::gf_struct, _c2py_cls_17>("gf_struct", _c2py_doc_member_197),
+   c2py::getsetdef_from_member<&_c2py_cls_17::Delta_struct, _c2py_cls_17>("Delta_struct", _c2py_doc_member_198),
+   c2py::getsetdef_from_member<&_c2py_cls_17::chi_struct, _c2py_cls_17>("chi_struct", _c2py_doc_member_199),
+   c2py::getsetdef_from_member<&_c2py_cls_17::log_mesh, _c2py_cls_17>("log_mesh", _c2py_doc_member_200),
+   c2py::getsetdef_from_member<&_c2py_cls_17::Delta_w, _c2py_cls_17>("Delta_w", _c2py_doc_member_201),
+   c2py::getsetdef_from_member<&_c2py_cls_17::A_w, _c2py_cls_17>("A_w", _c2py_doc_member_202),
+   c2py::getsetdef_from_member<&_c2py_cls_17::B_l_w, _c2py_cls_17>("B_l_w", _c2py_doc_member_203),
+   c2py::getsetdef_from_member<&_c2py_cls_17::B_r_w, _c2py_cls_17>("B_r_w", _c2py_doc_member_204),
+   c2py::getsetdef_from_member<&_c2py_cls_17::C_w, _c2py_cls_17>("C_w", _c2py_doc_member_205),
+   c2py::getsetdef_from_member<&_c2py_cls_17::G_w, _c2py_cls_17>("G_w", _c2py_doc_member_206),
+   c2py::getsetdef_from_member<&_c2py_cls_17::F_l_w, _c2py_cls_17>("F_l_w", _c2py_doc_member_207),
+   c2py::getsetdef_from_member<&_c2py_cls_17::F_r_w, _c2py_cls_17>("F_r_w", _c2py_doc_member_208),
+   c2py::getsetdef_from_member<&_c2py_cls_17::I_w, _c2py_cls_17>("I_w", _c2py_doc_member_209),
+   c2py::getsetdef_from_member<&_c2py_cls_17::SigmaHartree_w, _c2py_cls_17>("SigmaHartree_w", _c2py_doc_member_210),
+   c2py::getsetdef_from_member<&_c2py_cls_17::Sigma_w, _c2py_cls_17>("Sigma_w", _c2py_doc_member_211),
+   c2py::getsetdef_from_member<&_c2py_cls_17::expv, _c2py_cls_17>("expv", _c2py_doc_member_212),
+   c2py::getsetdef_from_member<&_c2py_cls_17::tdfdm, _c2py_cls_17>("tdfdm", _c2py_doc_member_213),
+   c2py::getsetdef_from_member<&_c2py_cls_17::chi_NN_w, _c2py_cls_17>("chi_NN_w", _c2py_doc_member_214),
+   c2py::getsetdef_from_member<&_c2py_cls_17::chi_SS_w, _c2py_cls_17>("chi_SS_w", _c2py_doc_member_215),
 
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 

@@ -480,8 +480,11 @@ TEST(SolveChain, NonInteractingMatrixBlocks) {
   auto const c     = nambu(siam_chain(), siam_chain(), {m1(0.03), m1(0.02), m1(0.01)});
   auto const h     = cmat({{-0.1, 0.08}, {0.08, 0.05}});
   auto const h_loc = spinor(h, minus_conj(h), cmat({{0, 0.02}, {0.02, 0.04}}));
-  auto const t     = S.solve_chain(chain(S, c, {{0, 1}}, false, "nambu"), u0_params({{"U1", 0}, {"Ua", 0}}, {{"nambu", h_loc}}));
+  auto twist       = chain(S, c, {{0, 1}}, false, "nambu");
+  twist.chain.anomalous_coupling = 3e-11;
+  auto const t     = S.solve_chain(twist, u0_params({{"U1", 0}, {"Ua", 0}}, {{"nambu", h_loc}}));
   expect_resolvent(S, t, {{"nambu", h_loc}}, c, "side-coupled SPSU2");
+  EXPECT_EQ(t.anomalous_coupling, 3e-11); // that of the chain
 }
 
 // U != 0: Σ = Σ_H + I - F_l G⁻¹ F_r from the bins (each element its sign times its spectrum) and the Hartree

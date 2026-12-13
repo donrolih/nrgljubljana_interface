@@ -144,6 +144,10 @@ namespace {
     r.nrg_revision        = "donrolih/nrgljubljana@c928cc55";
     r.z                   = {0.5, 1.0};
     r.complete_z_average  = true;
+    r.Gamma_projected_points   = 3;
+    r.Gamma_largest_violation  = 2e-3;
+    r.Gamma_symmetry_deviation = 4e-12;
+    r.h_loc_symmetry_deviation = 5e-13;
     for (double z : r.z) {
       twist_result_t t;
       t.z     = z;
@@ -155,6 +159,7 @@ namespace {
       t.customfdm          = {{"n_d", z}};
       t.tdfdm              = {{"F", -z}};
       t.energy_flow        = {{{0.0, {{0, 1}}, 1}, {0.4, {{-1, 2}, {1, 2}}, 4}}, {}, {{0.1, {{0, 3}}, 3}}};
+      t.anomalous_coupling = 1e-11 * z;
       r.twists.push_back(t);
     }
     r.expv  = {{"n_d", 0.75}};
@@ -181,6 +186,10 @@ namespace {
     EXPECT_EQ(a.mesh, b.mesh);
     EXPECT_EQ(a.z, b.z);
     EXPECT_EQ(a.complete_z_average, b.complete_z_average);
+    EXPECT_EQ(a.Gamma_projected_points, b.Gamma_projected_points);
+    EXPECT_EQ(a.Gamma_largest_violation, b.Gamma_largest_violation);
+    EXPECT_EQ(a.Gamma_symmetry_deviation, b.Gamma_symmetry_deviation);
+    EXPECT_EQ(a.h_loc_symmetry_deviation, b.h_loc_symmetry_deviation);
     ASSERT_EQ(a.twists.size(), b.twists.size());
     for (std::size_t k = 0; k < a.twists.size(); ++k) {
       auto const &s = a.twists[k], &t = b.twists[k];
@@ -197,6 +206,7 @@ namespace {
       EXPECT_EQ(s.customfdm, t.customfdm);
       EXPECT_EQ(s.tdfdm, t.tdfdm);
       EXPECT_EQ(s.energy_flow, t.energy_flow);
+      EXPECT_EQ(s.anomalous_coupling, t.anomalous_coupling);
     }
     EXPECT_EQ(a.expv, b.expv);
     EXPECT_EQ(a.tdfdm, b.tdfdm);
@@ -238,6 +248,24 @@ TEST(Result, H5RoundTrip) {
   h5::file f("result.h5", 'r');
   expect_same(r, h5::read<result_t>(f, "with"), true);
   expect_same(r, h5::read<result_t>(f, "without"), false);
+}
+
+// A result written before the deviations and the anomalous coupling existed reads them as 0
+TEST(Result, H5WithoutTheRecordOfTheSymmetricParts) {
+  auto r = sample_result();
+  {
+    h5::file f("result_old.h5", 'w');
+    h5_write(f, "r", r);
+    auto g = h5::group(f).open_group("r");
+    g.unlink("Gamma_symmetry_deviation");
+    g.unlink("h_loc_symmetry_deviation");
+    for (std::size_t k = 0; k < r.twists.size(); ++k) g.open_group("twists").open_group(std::to_string(k)).unlink("anomalous_coupling");
+  }
+  h5::file f("result_old.h5", 'r');
+  r.Gamma_symmetry_deviation = 0;
+  r.h_loc_symmetry_deviation = 0;
+  for (auto &t : r.twists) t.anomalous_coupling = 0;
+  expect_same(r, h5::read<result_t>(f, "r"), true);
 }
 
 MAKE_MAIN

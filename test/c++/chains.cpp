@@ -2,6 +2,7 @@
 // the symmetry of the symmetry type, the side-coupled orbitals, and the chains of QS, QSZ, U1 and the Nambu blocks of
 // SPSU2 and SPU1. No NRG run; the discretization is NRG Ljubljana's mixchain.
 
+#include <nrgljubljana_interface/solver/calculation.hpp>
 #include <nrgljubljana_interface/solver/chains.hpp>
 #include <nrgljubljana_interface/solver_core.hpp>
 
@@ -465,6 +466,38 @@ TEST(Discretize, SymmetricPart) {
   S.Delta_w    = bath(S.blocks(), nambu(m1(-0.2), m1(-0.1), m1(0.1)));
   auto const e = error_of([&] { S.discretize(chain_params()); });
   EXPECT_TRUE(contains(e, "Δ: symtype=SPSU2 is spin symmetric")) << e;
+}
+
+// The result records how far Γ and h_loc are from the symmetry, as symmetric_part and checked_h_loc find it, and the
+// anomalous coupling of each twist's chain
+TEST(SymmetricPart, RecordedInTheResult) {
+  auto S     = make_solver("SIAM", "SPSU2");
+  auto Delta = bath(S.blocks(), nambu(m1(-0.2), m1(-0.2), m1(0.1)));
+  Delta[0].data()(5, 0, 0) += 1e-12i;
+  S.Delta_w = Delta;
+  auto sp   = chain_params();
+  sp.h_loc  = {{"nambu", m2(-0.1, 0.05, 0.05, 0.1 + 1e-12)}};
+  options_t opts;
+  opts.broaden = false;
+  twist_result_t t;
+  t.z                  = 1;
+  t.param              = "[param]\n";
+  t.anomalous_coupling = 2e-11;
+  auto const r         = S.process({t}, sp, opts);
+  auto const Gamma     = symmetric_part(Delta, S.blocks(), "SPSU2", sp.symmetry_tolerance).deviation;
+  auto const h         = checked_h_loc(sp.h_loc, S.blocks(), "SPSU2", sp.symmetry_tolerance).deviation;
+  EXPECT_GT(Gamma, 0.0);
+  EXPECT_GT(h, 0.0);
+  EXPECT_EQ(r.Gamma_symmetry_deviation, Gamma);
+  EXPECT_EQ(r.h_loc_symmetry_deviation, h);
+  EXPECT_EQ(r.twists.at(0).anomalous_coupling, 2e-11);
+
+  // Symmetric: no deviation
+  S.Delta_w    = bath(S.blocks(), nambu(m1(-0.2), m1(-0.2), m1(0.1)));
+  sp.h_loc     = {{"nambu", m2(-0.1, 0.05, 0.05, 0.1)}};
+  auto const s = S.process({t}, sp, opts);
+  EXPECT_LT(s.Gamma_symmetry_deviation, 1e-14);
+  EXPECT_EQ(s.h_loc_symmetry_deviation, 0.0);
 }
 
 TEST(Discretize, H5RoundTrip) {

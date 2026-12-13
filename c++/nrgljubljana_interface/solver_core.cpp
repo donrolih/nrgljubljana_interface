@@ -326,11 +326,15 @@ namespace nrgljubljana_interface {
     r.mesh               = log_mesh;
     r.z                  = z;
     r.complete_z_average = complete_z_average(z, sp.Nz);
-    // What the causal projection of Γ changed, from Delta_w as the chains are discretized
-    auto const symmetric      = symmetric_part(Delta_w, blocks_, constr_params.symtype, last_solve_params->symmetry_tolerance);
-    auto const projection     = chain_gamma(symmetric.Delta, blocks_, modes_, last_solve_params->Gamma_floor).projection;
-    r.Gamma_projected_points  = projection.projected_points;
-    r.Gamma_largest_violation = projection.largest_violation;
+    // What the causal projection of Γ changed, from Delta_w as the chains are discretized, and how far Γ and h_loc
+    // are from the symmetry
+    auto const tolerance       = last_solve_params->symmetry_tolerance;
+    auto const symmetric       = symmetric_part(Delta_w, blocks_, constr_params.symtype, tolerance);
+    auto const projection      = chain_gamma(symmetric.Delta, blocks_, modes_, last_solve_params->Gamma_floor).projection;
+    r.Gamma_projected_points   = projection.projected_points;
+    r.Gamma_largest_violation  = projection.largest_violation;
+    r.Gamma_symmetry_deviation = symmetric.deviation;
+    r.h_loc_symmetry_deviation = checked_h_loc(last_solve_params->h_loc, blocks_, constr_params.symtype, tolerance).deviation;
     return r;
   }
 
@@ -382,8 +386,10 @@ namespace nrgljubljana_interface {
 
     // Every rank reads all twists (the run directory is shared)
     try {
-      for (long k = 0; k < long(z.size()); ++k)
+      for (long k = 0; k < long(z.size()); ++k) {
         r.twists.push_back(read_twist(twist_dir(k), z[k], selected_spectra(options, correlator_table_), options.fdm, options.energies > 0));
+        r.twists.back().anomalous_coupling = twist_chains[k].chain.anomalous_coupling;
+      }
     } catch (std::exception const &e) { error = e.what(); }
     raise_on_every_rank(error, comm, "solve: ", " (the files are in " + work + ")");
 
@@ -536,7 +542,9 @@ namespace nrgljubljana_interface {
       char const *workdir_env = std::getenv("NRG_WORKDIR");
       auto const scratch      = workdir_env ? fs::absolute(workdir_env).string() : dir;
       nrg::solve(dir, scratch, log("solve.log"));
-      return read_twist(dir, chain.chain.z, selected_spectra(options, correlator_table_), options.fdm, options.energies > 0);
+      auto t               = read_twist(dir, chain.chain.z, selected_spectra(options, correlator_table_), options.fdm, options.energies > 0);
+      t.anomalous_coupling = chain.chain.anomalous_coupling;
+      return t;
     } catch (std::exception const &e) { throw std::runtime_error("the twist z=" + number(chain.chain.z) + ": " + e.what()); }
   }
 
