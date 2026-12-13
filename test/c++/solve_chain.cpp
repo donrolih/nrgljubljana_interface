@@ -1,7 +1,8 @@
 // One twist through the calculation directory, the seed and NRG Ljubljana (solve_chain): the expectation values of
 // the SIAM at particle-hole symmetry, with the level in the model's Heps or in h_loc; at U = 0 G from the bins against
-// the exact resolvent of the chain; the Hartree terms against identities of the expectation values; a side-coupled
-// model at U != 0 against NRG Ljubljana's built-in model SIDE.
+// the exact resolvent of the chain, also for the matrix blocks of U1, SPSU2 and SPU1; at U != 0 Σ from the
+// correlators against Σ from Dyson's equation; the Hartree terms against identities of the expectation values; a
+// side-coupled model at U != 0 against NRG Ljubljana's built-in model SIDE.
 
 #include <nrgljubljana_interface/nrg/chain.hpp>
 #include <nrgljubljana_interface/solver/calculation.hpp>
@@ -12,6 +13,7 @@
 
 #include <nda/linalg.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <filesystem>
@@ -75,14 +77,15 @@ namespace {
     std::vector<cmatrix> E, T;
   };
 
-  twist_chain_t chain(solver_core const &S, coefficients_t const &c, std::vector<std::vector<long>> const &blocks, bool complex) {
+  twist_chain_t chain(solver_core const &S, coefficients_t const &c, std::vector<std::vector<long>> const &blocks, bool complex,
+                      std::string const &gauge = "polar") {
     nrg::wilson_chain_t w;
     w.z           = 1;
     w.Lambda      = 2;
     w.bandrescale = 1;
     w.modes       = c.V.extent(0);
     w.nmax        = long(c.E.size()) - 1;
-    w.gauge       = "polar";
+    w.gauge       = gauge;
     w.complex     = complex;
     w.V           = c.V;
     w.E           = c.E;
@@ -140,7 +143,8 @@ namespace {
     return g;
   }
 
-  // G of every element of every block from the bins against the resolvent; F_l, F_r and I zero
+  // G of every element of every block (its sign times the function of its bins) against the resolvent; F_l, F_r and
+  // I zero
   void expect_resolvent(solver_core &S, twist_result_t const &t, std::map<std::string, cmatrix> const &himp, coefficients_t const &c,
                         std::string const &label) {
     long const N = long(c.E.size()) - 1;
@@ -148,7 +152,7 @@ namespace {
       std::map<std::string, cmatrix> exact;
       for (auto const &[block, h] : himp) exact[block] = resolvent(z, h, S.chain_modes(), block, c, N);
       for (auto const &e : S.correlator_table().correlators.at("G"))
-        EXPECT_LT(std::abs(from_bins(t.spectra.at(e.nrg_name), z) - exact.at(e.element.block)(e.element.i, e.element.j)), 1e-4)
+        EXPECT_LT(std::abs(double(e.sign) * from_bins(t.spectra.at(e.nrg_name), z) - exact.at(e.element.block)(e.element.i, e.element.j)), 1e-4)
            << label << " " << e.nrg_name << " at z=" << z;
     }
     for (auto const *name : {"F_l", "F_r", "I"})
@@ -161,12 +165,15 @@ namespace {
       }
   }
 
+  // Bins down to 1e-8: NRG Ljubljana moves a peak below its lowest bin into that bin, and by default the lowest is
+  // SCALE(Nmax)/100, about 0.007 on these short chains
   solver_core make_solver(std::string const &model, std::string const &symtype, int Nmax) {
     constr_params_t cp;
     cp.model   = model;
     cp.symtype = symtype;
     solver_core S{cp};
     S.nrg_params.Nmax = Nmax;
+    S.nrg_params.emin = 1e-8;
     return S;
   }
 
@@ -174,6 +181,204 @@ namespace {
     cmatrix m = cmatrix::zeros({long(d.size()), long(d.size())});
     for (long k = 0; k < long(d.size()); ++k) m(k, k) = d[k];
     return m;
+  }
+
+  cmatrix m1(dcomplex a) { return cmat({{a}}); }
+
+  double largest_abs(cmatrix const &m) {
+    double r = 0;
+    for (auto const &x : m) r = std::max(r, std::abs(x));
+    return r;
+  }
+
+  // The chain of one orbital on sites 0..2
+  coefficients_t siam_chain() {
+    return {m1(0.3), {m1(0.01), m1(-0.02), m1(0.005)}, {m1(0.4), m1(0.2), m1(0.1)}};
+  }
+
+  // The chain of two mixed modes on sites 0..1, complex
+  coefficients_t mixed_chain() {
+    return {cmat({{0.3, {0.05, 0.02}}, {{-0.04, 0.01}, 0.25}}),
+            {cmat({{0.01, {0.02, 0.01}}, {{0.02, -0.01}, -0.03}}), cmat({{-0.02, {0.015, -0.01}}, {{0.015, 0.01}, 0.01}})},
+            {cmat({{0.4, {0, 0.03}}, {0.01, 0.35}}), cmat({{0.2, 0.01}, {{0, 0.02}, 0.18}})}};
+  }
+
+  // A Hermitian matrix with the diagonal d and fixed off-diagonal elements of about the size off, real or complex
+  cmatrix hermitian(std::vector<double> const &d, double off, bool complex) {
+    long const n = long(d.size());
+    cmatrix m    = cmatrix::zeros({n, n});
+    for (long i = 0; i < n; ++i) {
+      m(i, i) = d[i];
+      for (long j = i + 1; j < n; ++j) {
+        double const size = off * (1 + 0.3 * double(i + j));
+        m(i, j)           = complex ? std::polar(size, 0.7 * double(i) + 1.3 * double(j)) : dcomplex((i + j) % 2 ? -size : size);
+        m(j, i)           = std::conj(m(i, j));
+      }
+    }
+    return m;
+  }
+
+  // Minus the complex conjugate: the hole block of the spin-down V, T_n, E_n or h (E(h, h) = -E(down, down)^T, the
+  // same for a Hermitian matrix)
+  cmatrix minus_conj(cmatrix m) {
+    for (auto &x : m) x = -std::conj(x);
+    return m;
+  }
+
+  // A matrix over the modes of Nambu pairs (2k the particle, 2k + 1 the hole of pair k): pp between the particles, hh
+  // between the holes, ph(i, j) from particle i to hole j and its conjugate from hole j to particle i
+  cmatrix pairs(cmatrix const &pp, cmatrix const &hh, cmatrix const &ph) {
+    long const n = pp.extent(0);
+    cmatrix m    = cmatrix::zeros({2 * n, 2 * n});
+    for (long i = 0; i < n; ++i)
+      for (long j = 0; j < n; ++j) {
+        m(2 * i, 2 * j)         = pp(i, j);
+        m(2 * i + 1, 2 * j + 1) = hh(i, j);
+        m(2 * i, 2 * j + 1)     = ph(i, j);
+        m(2 * j + 1, 2 * i)     = std::conj(ph(i, j));
+      }
+    return m;
+  }
+
+  // The same over the components of a Nambu block: the n particles, then the n holes
+  cmatrix spinor(cmatrix const &pp, cmatrix const &hh, cmatrix const &ph) {
+    long const n = pp.extent(0);
+    cmatrix m    = cmatrix::zeros({2 * n, 2 * n});
+    for (long i = 0; i < n; ++i)
+      for (long j = 0; j < n; ++j) {
+        m(i, j)         = pp(i, j);
+        m(n + i, n + j) = hh(i, j);
+        m(i, n + j)     = ph(i, j);
+        m(n + j, i)     = std::conj(ph(i, j));
+      }
+    return m;
+  }
+
+  // The chain of Nambu pairs from the chains of spin up and spin down and the pairing Δ_n on each site
+  coefficients_t nambu(coefficients_t const &up, coefficients_t const &dn, std::vector<cmatrix> const &Delta) {
+    long const n       = up.V.extent(0);
+    cmatrix const zero = cmatrix::zeros({n, n});
+    coefficients_t c{pairs(up.V, minus_conj(dn.V), zero), {}, {}};
+    for (std::size_t s = 0; s < up.E.size(); ++s) {
+      c.E.push_back(pairs(up.E[s], minus_conj(dn.E[s]), Delta[s]));
+      c.T.push_back(pairs(up.T[s], minus_conj(dn.T[s]), zero));
+    }
+    return c;
+  }
+
+  // A model in a symmetry type with its chain and h_loc: the levels (model parameters) and the interaction (model
+  // parameters set to 0 at U = 0); himp the one-body part of the impurity, h_loc and the levels
+  struct case_t {
+    std::string label, model, symtype;
+    int Nmax;
+    coefficients_t c;
+    std::vector<std::vector<long>> blocks;
+    bool nambu_gauge, complex;
+    std::map<std::string, double> levels, interaction;
+    h_loc_t h_loc;
+    std::map<std::string, cmatrix> himp;
+  };
+
+  // U1, SPSU2 and SPU1 with one and two orbitals; with normal, also QS with two orbitals and QSZ
+  std::vector<case_t> matrix_cases(bool normal) {
+    std::map<std::string, double> const two_levels{{"eps1", 0.02}, {"eps2", -0.03}};
+    std::map<std::string, double> const two_interaction{{"U1", 0.5}, {"U2", 0.4}, {"U12", 0.2}, {"J12", 0.1}};
+    auto const h2 = cmat({{0.1, {0.04, 0.03}}, {{0.04, -0.03}, -0.05}});
+    std::vector<case_t> cases;
+    // U1: one orbital with spin mixing everywhere
+    cases.push_back({"SIAM U1 complex", "SIAM", "U1", 1, mixed_chain(), {{0, 1}}, false, true, {{"eps1", 0.02}}, {{"U1", 0.5}},
+                     {{"ud", h2}}, {{"ud", cmatrix(h2 + diagonal({0.02, 0.02}))}}});
+    // U1: two orbitals
+    {
+      coefficients_t c{hermitian({0.3, 0.25, 0.28, 0.22}, 0.03, true), {}, {}};
+      for (int n = 0; n < 2; ++n) {
+        double const s = std::pow(2.0, -0.5 * n);
+        c.E.push_back(hermitian({0.01 - 0.01 * n, -0.03, 0.02, -0.01 + 0.01 * n}, 0.02, true));
+        c.T.push_back(hermitian({0.4 * s, 0.35 * s, 0.38 * s, 0.33 * s}, 0.02 * s, true));
+      }
+      auto const h = hermitian({0.1, -0.05, 0.08, -0.02}, 0.03, true);
+      cases.push_back({"2orb-UJ U1 complex", "2orb-UJ", "U1", 1, c, {{0, 1, 2, 3}}, false, true, two_levels, two_interaction, {{"ud", h}},
+                       {{"ud", cmatrix(h + diagonal({0.02, -0.03, 0.02, -0.03}))}}});
+    }
+    // SPSU2: one orbital, real, pairing on the impurity and on every site
+    {
+      auto const h = spinor(m1(-0.05), m1(0.05), m1(0.04));
+      cases.push_back({"SIAM SPSU2 real", "SIAM", "SPSU2", 2, nambu(siam_chain(), siam_chain(), {m1(0.03), m1(0.02), m1(0.01)}), {{0, 1}},
+                       true, false, {{"eps1", -0.1}}, {{"U1", 0.5}}, {{"nambu", h}}, {{"nambu", cmatrix(h + diagonal({-0.1, 0.1}))}}});
+    }
+    // SPSU2: two orbitals, complex, singlet pairing (Δ symmetric)
+    {
+      auto const D = cmat({{std::polar(0.03, 0.5), std::polar(0.015, 1.1)}, {std::polar(0.015, 1.1), std::polar(0.02, 0.5)}});
+      auto const h = spinor(h2, minus_conj(h2), cmat({{0.05, {0.02, 0.01}}, {{0.02, 0.01}, 0.03}}));
+      cases.push_back({"2orb-UJ SPSU2 complex", "2orb-UJ", "SPSU2", 1, nambu(mixed_chain(), mixed_chain(), {D, cmatrix(0.5 * D)}),
+                       {{0, 1, 2, 3}}, true, true, two_levels, two_interaction, {{"nambu", h}},
+                       {{"nambu", cmatrix(h + diagonal({0.02, -0.03, -0.02, 0.03}))}}});
+    }
+    // SPU1: one orbital, a field on the impurity and the chain, complex pairing
+    {
+      auto dn = siam_chain();
+      for (auto &E : dn.E) E(0, 0) += 0.012;
+      auto const h = spinor(m1(0.1), m1(0.05), m1({0.04, 0.02}));
+      cases.push_back({"SIAM SPU1 complex", "SIAM", "SPU1", 2, nambu(siam_chain(), dn, {m1({0.03, 0.01}), m1({0.02, -0.01}), m1({0.01, 0.005})}),
+                       {{0, 1}}, true, true, {{"eps1", -0.1}}, {{"U1", 0.5}}, {{"nambu", h}}, {{"nambu", cmatrix(h + diagonal({-0.1, 0.1}))}}});
+    }
+    // SPU1: two orbitals, complex, a field, a pairing that is not a singlet
+    {
+      auto dn = mixed_chain();
+      for (auto &E : dn.E) {
+        E(0, 0) += 0.012;
+        E(1, 1) -= 0.008;
+      }
+      auto const D = cmat({{std::polar(0.03, 0.5), std::polar(0.015, 1.1)}, {std::polar(0.008, -0.6), 0.02}});
+      cmatrix h_dn = h2;
+      h_dn(0, 0) -= 0.03;
+      h_dn(1, 1) += 0.02;
+      auto const h = spinor(h2, minus_conj(h_dn), cmat({{0.05, {0.02, 0.01}}, {{-0.01, 0.015}, 0.03}}));
+      cases.push_back({"2orb-UJ SPU1 complex", "2orb-UJ", "SPU1", 1, nambu(mixed_chain(), dn, {D, cmatrix(0.5 * D)}), {{0, 1, 2, 3}}, true,
+                       true, two_levels, two_interaction, {{"nambu", h}}, {{"nambu", cmatrix(h + diagonal({0.02, -0.03, -0.02, 0.03}))}}});
+    }
+    if (normal) {
+      cases.push_back({"2orb-UJ QS complex", "2orb-UJ", "QS", 1, mixed_chain(), {{0, 1}}, false, true, two_levels, two_interaction,
+                       {{"imp", h2}}, {{"imp", cmatrix(h2 + diagonal({0.02, -0.03}))}}});
+      coefficients_t const c{diagonal({0.3, 0.25}),
+                             {diagonal({0.01, -0.01}), diagonal({-0.02, 0.03}), diagonal({0.005, 0.0})},
+                             {diagonal({0.4, 0.38}), diagonal({0.2, 0.21}), diagonal({0.1, 0.1})}};
+      // spinz = (n_up - n_dn)/2
+      cases.push_back({"SIAM QSZ", "SIAM", "QSZ", 2, c, {{0}, {1}}, false, false, {{"eps1", 0}, {"B1", 0.06}}, {{"U1", 0.5}},
+                       {{"up", m1(0.1)}, {"dn", m1(-0.05)}}, {{"up", m1(0.1 + 0.03)}, {"dn", m1(-0.05 - 0.03)}}});
+    }
+    return cases;
+  }
+
+  // The twist of a case, with its interaction or at U = 0
+  twist_result_t run(solver_core &S, case_t const &k, bool interacting) {
+    auto parameters = k.levels;
+    for (auto const &[name, value] : k.interaction) parameters[name] = interacting ? value : 0.0;
+    return S.solve_chain(chain(S, k.c, k.blocks, k.complex, k.nambu_gauge ? "nambu" : "polar"), u0_params(parameters, k.h_loc));
+  }
+
+  // The blocks of a correlator at z from the bins, each element its sign times the function of its spectrum
+  std::map<std::string, cmatrix> blocks_at(solver_core const &S, twist_result_t const &t, std::string const &name, dcomplex z) {
+    std::map<std::string, cmatrix> result;
+    for (auto const &[block, size] : S.correlator_table().gf) result[block] = cmatrix::zeros({size, size});
+    for (auto const &e : S.correlator_table().correlators.at(name))
+      result.at(e.element.block)(e.element.i, e.element.j) = double(e.sign) * from_bins(t.spectra.at(e.nrg_name), z);
+    return result;
+  }
+
+  // Σ_H from the expectation values of the Hartree singlets, (j, i) the conjugate of (i, j)
+  std::map<std::string, cmatrix> hartree(solver_core const &S, twist_result_t const &t) {
+    bool const complex = is_complex_run(t.param);
+    std::map<std::string, cmatrix> result;
+    for (auto const &[block, size] : S.correlator_table().gf) result[block] = cmatrix::zeros({size, size});
+    for (auto const &h : S.correlator_table().hartree) {
+      dcomplex v = t.customfdm.at(h.op);
+      if (complex and not h.op_imag.empty()) v += dcomplex(0, t.customfdm.at(h.op_imag));
+      auto &m                     = result.at(h.element.block);
+      m(h.element.i, h.element.j) = v;
+      if (h.element.i != h.element.j) m(h.element.j, h.element.i) = std::conj(v);
+    }
+    return result;
   }
 
   // A fresh directory under the working directory, removed at the end of the test
@@ -210,14 +415,12 @@ TEST(SolveChain, SiamExpectationValues) {
 // side-coupled orbital
 TEST(SolveChain, NonInteracting) {
   {
-    auto S = make_solver("SIAM", "QS", 2);
-    coefficients_t const c{cmat({{0.3}}), {cmat({{0.01}}), cmat({{-0.02}}), cmat({{0.005}})}, {cmat({{0.4}}), cmat({{0.2}}), cmat({{0.1}})}};
+    auto S       = make_solver("SIAM", "QS", 2);
+    auto const c = siam_chain();
     auto const t = S.solve_chain(chain(S, c, {{0}}, false), u0_params({{"U1", 0}, {"eps1", -0.1}}, {{"imp", cmat({{0.05}})}}));
     expect_resolvent(S, t, {{"imp", cmat({{-0.05}})}}, c, "SIAM QS");
   }
-  coefficients_t const mixed{cmat({{0.3, {0.05, 0.02}}, {{-0.04, 0.01}, 0.25}}),
-                             {cmat({{0.01, {0.02, 0.01}}, {{0.02, -0.01}, -0.03}}), cmat({{-0.02, {0.015, -0.01}}, {{0.015, 0.01}, 0.01}})},
-                             {cmat({{0.4, {0, 0.03}}, {0.01, 0.35}}), cmat({{0.2, 0.01}, {{0, 0.02}, 0.18}})}};
+  auto const mixed = mixed_chain();
   std::map<std::string, double> const two{{"U1", 0}, {"U2", 0}, {"U12", 0}, {"J12", 0}, {"eps1", 0.02}, {"eps2", -0.03}};
   {
     auto S             = make_solver("2orb-UJ", "QS", 1);
@@ -252,8 +455,8 @@ TEST(SolveChain, NonInteracting) {
   {
     scratch_dir const models("models");
     std::ofstream(models.path / "side.m") << "def1ch[2];\nHint = U1 hubbard[d[]] + Ua hubbard[a[]];\n";
-    auto S = make_solver((models.path / "side.m").string(), "QS", 2);
-    coefficients_t const c{cmat({{0.3}}), {cmat({{0.01}}), cmat({{-0.02}}), cmat({{0.005}})}, {cmat({{0.4}}), cmat({{0.2}}), cmat({{0.1}})}};
+    auto S       = make_solver((models.path / "side.m").string(), "QS", 2);
+    auto const c = siam_chain();
     auto const h_loc = cmat({{-0.1, {0.08, 0.03}}, {{0.08, -0.03}, 0.05}});
     auto const t     = S.solve_chain(chain(S, c, {{0}}, false), u0_params({{"U1", 0}, {"Ua", 0}}, {{"imp", h_loc}}));
     expect_resolvent(S, t, {{"imp", h_loc}}, c, "side-coupled");
@@ -264,6 +467,49 @@ TEST(SolveChain, NonInteracting) {
 // the built-in model SIDE (delta n + U/2 (n - 1)^2 on each dot, t hop[d[], a[]]), solved from the same chain and
 // param. U/2 (n - 1)^2 = U hubbard - U/2 n + U/2, so h_loc has delta - U/2 on the diagonal and t off it; the energies
 // differ by the constant. The expectation values and G of every element from the bins must agree.
+// U = 0 in the matrix blocks of U1, SPSU2 and SPU1 (one and two orbitals, real and complex) and a side-coupled orbital
+// in SPSU2: each element of G is its sign times the function of its spectrum
+TEST(SolveChain, NonInteractingMatrixBlocks) {
+  for (auto const &k : matrix_cases(false)) {
+    auto S = make_solver(k.model, k.symtype, k.Nmax);
+    expect_resolvent(S, run(S, k, false), k.himp, k.c, k.label);
+  }
+  scratch_dir const models("models-nambu");
+  std::ofstream(models.path / "side.m") << "def1ch[2];\nHint = U1 hubbard[d[]] + Ua hubbard[a[]];\n";
+  auto S           = make_solver((models.path / "side.m").string(), "SPSU2", 2);
+  auto const c     = nambu(siam_chain(), siam_chain(), {m1(0.03), m1(0.02), m1(0.01)});
+  auto const h     = cmat({{-0.1, 0.08}, {0.08, 0.05}});
+  auto const h_loc = spinor(h, minus_conj(h), cmat({{0, 0.02}, {0.02, 0.04}}));
+  auto const t     = S.solve_chain(chain(S, c, {{0, 1}}, false, "nambu"), u0_params({{"U1", 0}, {"Ua", 0}}, {{"nambu", h_loc}}));
+  expect_resolvent(S, t, {{"nambu", h_loc}}, c, "side-coupled SPSU2");
+}
+
+// U != 0: Σ = Σ_H + I - F_l G⁻¹ F_r from the bins (each element its sign times its spectrum) and the Hartree
+// singlets against Σ = G₀⁻¹ - G⁻¹, G₀ the resolvent without Hint; both exact on a short chain with every state kept
+TEST(SolveChain, SelfEnergy) {
+  for (auto const &k : matrix_cases(true)) {
+    auto S             = make_solver(k.model, k.symtype, k.Nmax);
+    auto const t       = run(S, k, true);
+    long const N       = long(k.c.E.size()) - 1;
+    auto const Sigma_H = hartree(S, t);
+    double largest     = 0;
+    for (auto const z : {dcomplex(0.3, 0.2), dcomplex(-0.5, 0.15), dcomplex(0.05, 0.3)}) {
+      auto const G   = blocks_at(S, t, "G", z);
+      auto const F_l = blocks_at(S, t, "F_l", z);
+      auto const F_r = blocks_at(S, t, "F_r", z);
+      auto const I   = blocks_at(S, t, "I", z);
+      for (auto const &[block, g] : G) {
+        cmatrix const g_inv = nda::linalg::inv(g);
+        cmatrix const IFG   = Sigma_H.at(block) + I.at(block) - F_l.at(block) * g_inv * F_r.at(block);
+        cmatrix const Dyson = nda::linalg::inv(resolvent(z, k.himp.at(block), S.chain_modes(), block, k.c, N)) - g_inv;
+        largest             = std::max(largest, largest_abs(Dyson));
+        EXPECT_LT(largest_abs(cmatrix(IFG - Dyson)), 1e-4 * (1 + largest_abs(Dyson))) << k.label << " " << block << " at z=" << z;
+      }
+    }
+    EXPECT_GT(largest, 0.05) << k.label; // the interaction acts
+  }
+}
+
 TEST(SolveChain, SideCoupledAgainstSide) {
   scratch_dir const dir("side");
   std::ofstream(dir.path / "side.m") << "def1ch[2];\nHint = U1 hubbard[d[]] + Ua hubbard[a[]];\n";

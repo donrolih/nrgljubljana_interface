@@ -68,9 +68,6 @@ namespace nrgljubljana_interface::models {
    */
   block_structure_t block_structure(std::string const &symtype, long orbitals);
 
-  /// Whether the solver solves models of the symmetry type (the others have only their blocks)
-  bool solvable(std::string const &symtype);
-
   /// The blocks with the names of block_names (default name to new name). Throws std::invalid_argument if a name
   /// is not a block, a new name is empty, or two blocks get the same name.
   block_structure_t renamed(block_structure_t blocks, std::map<std::string, std::string> const &block_names);

@@ -91,8 +91,9 @@ PyMethodDef c2py::tp_methods<_c2py_cls_0>[] = {
 constexpr auto _c2py_doc_member_0 = R"DOC(Impurity model: a name looked up in modeldir, the path of a model directory, or the path of a model file
 (ending in .m))DOC";
 constexpr auto _c2py_doc_member_1 = R"DOC(Directory of the named models; empty for $NRGIF_MODEL_DIR if set, else the installed models)DOC";
-constexpr auto _c2py_doc_member_2 = R"DOC(Symmetry type (NRGLjubljana symmetry code: QS, QSZ or ISO).)DOC";
-constexpr auto _c2py_doc_member_3 = R"DOC(New names of blocks, from their default names (QS, ISO: imp; QSZ: up, dn))DOC";
+constexpr auto _c2py_doc_member_2 = R"DOC(Symmetry type (NRGLjubljana symmetry code: QS, QSZ, ISO, U1 (spin mixing), SPSU2 or SPU1 (pairing, without
+and with a field)).)DOC";
+constexpr auto _c2py_doc_member_3 = R"DOC(New names of blocks, from their default names (QS, ISO: imp; QSZ: up, dn; U1: ud; SPSU2, SPU1: nambu))DOC";
 constexpr auto _c2py_doc_member_4 = R"DOC(Maximum frequency of the logarithmic mesh.)DOC";
 constexpr auto _c2py_doc_member_5 = R"DOC(Minimum frequency of the logarithmic mesh.)DOC";
 constexpr auto _c2py_doc_member_6 = R"DOC(Common ratio of the geometric (logarithmic) frequency mesh.)DOC";

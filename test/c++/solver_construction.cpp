@@ -180,8 +180,6 @@ TEST(SolverConstruction, SpinMixingAndNambu) {
     EXPECT_EQ(S.degeneracy(), (std::map<std::string, long>{{c.gf[0].first, 1}})) << c.symtype;
     EXPECT_EQ(S.chain_modes(), (std::vector<models::chain_mode_t>{{c.gf[0].first, 0}, {c.gf[0].first, 1}})) << c.symtype;
     EXPECT_EQ(S.correlator_table().correlators.at("G").size(), 4u) << c.symtype;
-    auto const e = error_of([&] { S.solve(solve_params_t{}); });
-    EXPECT_TRUE(contains(e, "symtype=" + c.symtype + ": the solve is not implemented")) << e;
   }
   auto const renamed = make_solver("SIAM", "SPSU2", {{"nambu", "sc"}});
   EXPECT_EQ(renamed.gf_struct, (gf_struct_t{{"sc", 2}}));

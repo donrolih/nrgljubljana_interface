@@ -302,11 +302,6 @@ namespace nrgljubljana_interface {
     return models::component_labels(blocks_, labels);
   }
 
-  void solver_core::check_solvable() const {
-    if (not models::solvable(constr_params.symtype))
-      TRIQS_RUNTIME_ERROR << "symtype=" << constr_params.symtype << ": the solve is not implemented for this symmetry type";
-  }
-
   void solver_core::prepare(solve_params_t const &sp, options_t const &opts) {
     options = opts;
     try {
@@ -353,7 +348,6 @@ namespace nrgljubljana_interface {
   void solver_core::solve(solve_params_t const &sp, options_t const &opts) {
     namespace fs = std::filesystem;
     restore_nrg_params_t const restore{nrg_params, nrg_params};
-    check_solvable();
     prepare(sp, opts);
     auto const z = twist_values(options, sp.Nz);
     result.reset();
@@ -559,7 +553,6 @@ namespace nrgljubljana_interface {
   twist_result_t solver_core::solve_chain(twist_chain_t const &chain, solve_params_t const &sp, options_t const &opts) {
     namespace fs = std::filesystem;
     restore_nrg_params_t const restore{nrg_params, nrg_params};
-    check_solvable();
     prepare(sp, opts);
     calculation_files_t files;
     try {
@@ -578,7 +571,6 @@ namespace nrgljubljana_interface {
   }
 
   result_t solver_core::process(std::vector<twist_result_t> const &results, solve_params_t const &sp, options_t const &opts) {
-    check_solvable();
     prepare(sp, opts);
     std::vector<double> z;
     for (auto const &t : results) z.push_back(t.z);

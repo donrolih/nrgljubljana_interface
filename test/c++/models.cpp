@@ -80,11 +80,6 @@ TEST(Models, BlockStructureNambu) {
   }
 }
 
-TEST(Models, Solvable) {
-  for (std::string symtype : {"QS", "QSZ", "ISO"}) EXPECT_TRUE(solvable(symtype)) << symtype;
-  for (std::string symtype : {"U1", "SPSU2", "SPU1", "P"}) EXPECT_FALSE(solvable(symtype)) << symtype;
-}
-
 TEST(Models, ComponentLabels) {
   using labels_t = std::vector<std::tuple<std::string, std::string, std::string>>;
   EXPECT_EQ(component_labels(block_structure("QS", 1), {"d"}), (component_labels_t{{"imp", labels_t{{"d", "both", "particle"}}}}));

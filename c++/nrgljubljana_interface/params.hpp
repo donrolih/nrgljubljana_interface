@@ -38,10 +38,11 @@ namespace nrgljubljana_interface {
     /// Directory of the named models; empty for $NRGIF_MODEL_DIR if set, else the installed models
     std::string modeldir = "";
 
-    /// Symmetry type (NRGLjubljana symmetry code: QS, QSZ or ISO).
+    /// Symmetry type (NRGLjubljana symmetry code: QS, QSZ, ISO, U1 (spin mixing), SPSU2 or SPU1 (pairing, without
+    /// and with a field)).
     std::string symtype = "QS";
 
-    /// New names of blocks, from their default names (QS, ISO: imp; QSZ: up, dn)
+    /// New names of blocks, from their default names (QS, ISO: imp; QSZ: up, dn; U1: ud; SPSU2, SPU1: nambu)
     std::map<std::string, std::string> block_names = {};
 
     /// Maximum frequency of the logarithmic mesh.

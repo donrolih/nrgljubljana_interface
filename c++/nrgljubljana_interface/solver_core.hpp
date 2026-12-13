@@ -172,8 +172,7 @@ namespace nrgljubljana_interface {
      */
     twist_result_t solve_chain(twist_chain_t const &chain, solve_params_t const &solve_params, options_t const &options = {});
 
-    /// The files solve_chain writes for the chain, without writing them; for every symmetry type, also those whose
-    /// solve is not implemented
+    /// The files solve_chain writes for the chain, without writing them
     C2PY_IGNORE calculation_files_t calculation(twist_chain_t const &chain, solve_params_t const &solve_params, options_t const &options = {});
 
     /**
@@ -261,9 +260,6 @@ namespace nrgljubljana_interface {
       nrg_params_t saved;
       ~restore_nrg_params_t() { target = saved; }
     };
-
-    // Refuse a symmetry type whose solve is not implemented
-    void check_solvable() const;
 
     // The options and the solve parameters of a call, checked; bandrescale resolved
     void prepare(solve_params_t const &sp, options_t const &opts);

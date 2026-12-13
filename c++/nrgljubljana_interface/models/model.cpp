@@ -83,8 +83,6 @@ namespace nrgljubljana_interface::models {
     throw std::invalid_argument("symtype=" + symtype + ": models support QS, QSZ, ISO, U1, SPSU2 and SPU1");
   }
 
-  bool solvable(std::string const &symtype) { return symtype == "QS" or symtype == "QSZ" or symtype == "ISO"; }
-
   block_structure_t renamed(block_structure_t blocks, std::map<std::string, std::string> const &block_names) {
     for (auto const &[from, to] : block_names) {
       auto block = std::find_if(blocks.begin(), blocks.end(), [&from](auto const &b) { return b.name == from; });

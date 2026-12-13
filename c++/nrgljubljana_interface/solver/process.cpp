@@ -56,11 +56,12 @@ namespace nrgljubljana_interface {
           if (t->is_complex != complex) throw std::runtime_error("the bins of " + entry.nrg_name + " are complex in some twists and real in others");
 
         // The correlator of a weight A: Im = g(A), Re = KK(g(A)); a complex weight A' + i A'' gives
-        // Re = KK(g(A')) - g(A''), Im = g(A') + KK(g(A''))
+        // Re = KK(g(A')) - g(A''), Im = g(A') + KK(g(A'')); g(A) is the sign of the entry times A, times -π for a
+        // fermionic correlator
         bool const fermionic = entry.type == "d" or entry.type == "q";
+        double const factor  = (fermionic ? -std::numbers::pi : 1.0) * entry.sign;
         auto const g_of      = [&](std::vector<double> density) {
-          if (fermionic)
-            for (auto &x : density) x *= -std::numbers::pi;
+          for (auto &x : density) x *= factor;
           return density;
         };
         auto const g_re = g_of(nrg::broaden(twists, points, b));

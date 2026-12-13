@@ -103,9 +103,11 @@ class Solver(SolverCore):
     modeldir : str, optional
         Directory of the named models. Default: ``$NRGIF_MODEL_DIR`` if set, else the installed models.
     symtype : str, optional
-        NRGLjubljana symmetry code: ``'QS'``, ``'QSZ'`` or ``'ISO'``. Default ``'QS'``.
+        NRGLjubljana symmetry code: ``'QS'``, ``'QSZ'``, ``'ISO'``, ``'U1'`` (spin mixing), ``'SPSU2'`` or
+        ``'SPU1'`` (pairing, without and with a field). Default ``'QS'``.
     block_names : dict, optional
-        New names of blocks, from their default names (``imp`` for QS and ISO; ``up``, ``dn`` for QSZ).
+        New names of blocks, from their default names (``imp`` for QS and ISO; ``up``, ``dn`` for QSZ; ``ud`` for U1;
+        ``nambu`` for SPSU2 and SPU1).
     mesh_max : float, optional
         Maximum frequency of the logarithmic mesh. Default ``10``.
     mesh_min : float, optional

@@ -1,5 +1,6 @@
 // From the bins and expectation values of a result to its Green's functions (solver/process.hpp), with constructed
-// bins: where each element lands, the scaling of the spectrum types, complex bins, and the Hartree terms. No NRG run.
+// bins: where each element lands, the scaling of the spectrum types, complex bins, the sign of an entry, and the
+// Hartree terms. No NRG run.
 
 #include <nrgljubljana_interface/nrg/broadening.hpp>
 #include <nrgljubljana_interface/solver/collect.hpp>
@@ -108,6 +109,25 @@ TEST(Processing, Elements) {
   auto s = result(c.real(), false, {{"SH1", 0.2}, {"SH12", 0.3}, {"SH2", -0.1}});
   process(s);
   for (long k = 0; k < long(points.size()); ++k) EXPECT_COMPLEX_NEAR(at(s.processed.at("G"), k, 0, 0), at(G, k, 0, 0), 1e-10);
+}
+
+// An entry with the sign -1 gives minus the element of the same bins (between a particle and a hole of a Nambu block)
+TEST(Processing, Sign) {
+  dcomplex const c{0.3, 0.4};
+  auto r = result(c, true, hartree_values);
+  auto s = r;
+  for (auto &e : s.correlator_table.correlators.at("G"))
+    if (e.element.i != e.element.j) e.sign = -1;
+  process(r);
+  process(s);
+  auto const &G = r.processed.at("G");
+  auto const &H = s.processed.at("G");
+  for (long k = 0; k < long(r.mesh.size()); ++k) {
+    EXPECT_COMPLEX_NEAR(at(H, k, 0, 0), at(G, k, 0, 0), 1e-14);
+    EXPECT_COMPLEX_NEAR(at(H, k, 1, 1), at(G, k, 1, 1), 1e-14);
+    EXPECT_COMPLEX_NEAR(at(H, k, 0, 1), -at(G, k, 0, 1), 1e-14);
+    EXPECT_COMPLEX_NEAR(at(H, k, 1, 0), -at(G, k, 1, 0), 1e-14);
+  }
 }
 
 // Σ_H from the expectation values: (0, 1) with its imaginary part in a complex run, (1, 0) its conjugate; with F_l,

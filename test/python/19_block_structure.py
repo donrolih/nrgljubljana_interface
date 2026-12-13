@@ -43,10 +43,19 @@ class test_block_structure(unittest.TestCase):
         self.assertEqual(c.modes, 2)
         self.assertLessEqual(c.anomalous_coupling, 1e-10)
 
-    def test_solve_refused(self):
-        S = self.solver("SPSU2")
-        with self.assertRaisesRegex(RuntimeError, "symtype=SPSU2: the solve is not implemented"):
-            S.solve(T=1e-3, Lambda=4.0, Nz=1, model_parameters={"U1": 0.5, "eps1": -0.25})
+    def test_solve(self):
+        # A normal bath at particle-hole symmetry: the dot half filled, no spin-flip or anomalous part in G
+        for symtype, block in (("U1", "ud"), ("SPSU2", "nambu"), ("SPU1", "nambu")):
+            S = self.solver(symtype)
+            S.Delta_w[block] << 0.1 * SemiCircular(1.0)
+            S.solve(T=1e-2, Lambda=4.0, Nz=1, Tmin=1e-2, keep=100, keepenergy=6.0,
+                    model_parameters={"U1": 0.5, "eps1": -0.25})
+            self.assertAlmostEqual(S.expv["n_d"], 1.0, places=4, msg=symtype)
+            G = S.G_w[block].data
+            self.assertEqual(G.shape[1:], (2, 2), symtype)
+            self.assertLess(abs(G[:, 0, 1]).max(), 1e-4 * abs(G[:, 0, 0]).max(), symtype)
+            self.assertLess(abs(G[:, 1, 0]).max(), 1e-4 * abs(G[:, 0, 0]).max(), symtype)
+            self.assertEqual(S.Sigma_w[block].data.shape[1:], (2, 2), symtype)
 
 
 if __name__ == '__main__':

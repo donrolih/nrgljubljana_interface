@@ -512,7 +512,7 @@ TEST(Files, TwoOrbitals) {
   EXPECT_FALSE(contains(q.at("ops"), "_im")) << q.at("ops");
 }
 
-// SPSU2: Hloc of the spin-symmetric part of h_loc, chain.dat in spin modes; the solve refused
+// SPSU2: Hloc of the spin-symmetric part of h_loc, chain.dat in spin modes
 TEST(Files, Nambu) {
   auto S           = make_solver("SIAM", "SPSU2");
   auto const chain = nambu_chain(S.chain_modes());
@@ -531,10 +531,8 @@ TEST(Files, Nambu) {
   auto const text = read(scratch.path / "chain.dat");
   EXPECT_TRUE(contains(text, "version=2")) << text;
 
-  auto e = error_of([&] { S.calculation(chain, params({{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(-0.1, 0.05, 0.05, 0.08)}})); });
+  auto const e = error_of([&] { S.calculation(chain, params({{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(-0.1, 0.05, 0.05, 0.08)}})); });
   EXPECT_TRUE(contains(e, "h_loc: symtype=SPSU2 is spin symmetric")) << e;
-  e = error_of([&] { S.solve_chain(chain, params({{"U1", 0.5}, {"eps1", -0.25}})); });
-  EXPECT_TRUE(contains(e, "symtype=SPSU2: the solve is not implemented for this symmetry type")) << e;
 
   // SPU1 admits the field; U1 with a complex spin-flip term is a complex run
   auto T = make_solver("SIAM", "SPU1");
