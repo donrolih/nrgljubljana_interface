@@ -87,6 +87,23 @@ namespace nrgljubljana_interface::models {
   /// The components of each block, with labels[k] the label of orbital k (d, a, d1, ...)
   component_labels_t component_labels(block_structure_t const &blocks, std::vector<std::string> const &labels);
 
+  /// The element a spin rotation maps an element of a Nambu block to, and its sign
+  struct spin_partner_t {
+    long i, j;
+    double sign;
+  };
+
+  /**
+   * In a Nambu block of n particle and n hole components (SPSU2, SPU1), the rotation by π about the spin y axis maps
+   * the spinor ψ = (d↑, d↓†) to J ψ*, J = [[0, 1], [-1, 0]] over (particle, hole). A spin-symmetric block X therefore
+   * has X = J conj(X) J (one-body terms; for the hybridization, Δ(ω) = J conj(Δ(−ω)) J, and for its spectrum
+   * Γ(ω) = −J conj(Γ(−ω)) J): element (i, j) equals sign · conj(X(i', j')), with i' the other component of the orbital
+   * of i. Particle-particle elements pair with hole-hole ones with sign −1 (ε↓ = ε↑), particle-hole elements with
+   * hole-particle ones with sign +1 (singlet pairing); for Γ the signs are the opposite. Throws std::invalid_argument
+   * for an index outside the block.
+   */
+  spin_partner_t spin_partner(long i, long j, long n);
+
   /// A mode of the Wilson chain: the block component of G it couples to
   struct chain_mode_t {
     std::string block;

@@ -111,6 +111,14 @@ namespace nrgljubljana_interface::models {
     return result;
   }
 
+  spin_partner_t spin_partner(long i, long j, long n) {
+    if (n < 1 or i < 0 or j < 0 or i >= 2 * n or j >= 2 * n)
+      throw std::invalid_argument("spin_partner: (" + std::to_string(i) + ", " + std::to_string(j) + ") is not in a Nambu block of "
+                                  + std::to_string(2 * n));
+    auto const other = [n](long k) { return k < n ? k + n : k - n; };
+    return {other(i), other(j), (i < n ? 1.0 : -1.0) * (j < n ? -1.0 : 1.0)};
+  }
+
   component_labels_t component_labels(block_structure_t const &blocks, std::vector<std::string> const &labels) {
     component_labels_t result;
     for (auto const &b : blocks) {

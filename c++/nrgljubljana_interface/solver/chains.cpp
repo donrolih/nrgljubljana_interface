@@ -1,10 +1,25 @@
 #include "./chains.hpp"
+#include "./correlators.hpp"
+#include "../dmft/common.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace nrgljubljana_interface {
+
+  namespace {
+
+    // Delta has the blocks of G: their names, in order, and sizes
+    bool has_blocks(g_w_t const &Delta, models::block_structure_t const &blocks) {
+      auto const structure = models::gf_struct(blocks);
+      bool same            = long(Delta.size()) == long(structure.size());
+      for (long b = 0; same and b < long(structure.size()); ++b)
+        same = Delta.block_names()[b] == structure[b].first and Delta[b].target_shape()[0] == structure[b].second;
+      return same;
+    }
+
+  } // namespace
 
   void h5_write(h5::group g, std::string const &name, twist_chain_t const &c) {
     auto grp = g.create_group(name);
@@ -35,11 +50,7 @@ namespace nrgljubljana_interface {
   chain_gamma_t chain_gamma(g_w_t const &Delta, models::block_structure_t const &blocks, std::vector<models::chain_mode_t> const &modes, double floor) {
     std::string const pre = "Δ to the chain: ";
     if (not(std::isfinite(floor) and floor >= 0)) throw std::invalid_argument(pre + "the floor must be finite and >= 0");
-    auto const structure = models::gf_struct(blocks);
-    bool same            = long(Delta.size()) == long(structure.size());
-    for (long b = 0; same and b < long(structure.size()); ++b)
-      same = Delta.block_names()[b] == structure[b].first and Delta[b].target_shape()[0] == structure[b].second;
-    if (not same) throw std::invalid_argument(pre + "Δ does not have the blocks of G");
+    if (not has_blocks(Delta, blocks)) throw std::invalid_argument(pre + "Δ does not have the blocks of G");
 
     // The bath-coupled components of each block, and the side-coupled ones zero
     std::vector<std::vector<long>> coupled(blocks.size());
@@ -97,6 +108,42 @@ namespace nrgljubljana_interface {
       result.gamma.gamma.push_back(std::move(g));
     }
     return result;
+  }
+
+  void check_symmetry(g_w_t const &Delta, models::block_structure_t const &blocks, std::string const &symtype, double tolerance) {
+    std::string const pre = "Δ: ";
+    if (not(std::isfinite(tolerance) and tolerance >= 0)) throw std::invalid_argument(pre + "symmetry_tolerance must be finite and >= 0");
+    if (symtype != "SPSU2") return;
+    if (not has_blocks(Delta, blocks)) throw std::invalid_argument(pre + "Δ does not have the blocks of G");
+    for (long b = 0; b < long(blocks.size()); ++b) {
+      auto const &name = blocks[b].name;
+      auto const &d    = Delta[b].data();
+      auto const &pts  = Delta[b].mesh().points();
+      auto const N     = d.extent(0);
+      auto const n     = d.extent(1);
+      for (long k = 0; k < N; ++k)
+        if (std::abs(pts[k] + pts[N - 1 - k]) > 1e-12 * std::abs(pts[k]))
+          throw std::invalid_argument(pre + "the mesh of " + name + " is not symmetric in ω, which the check of spin symmetry needs");
+      auto const Gamma = [&d](long k, long i, long j) { return (std::conj(d(k, j, i)) - d(k, i, j)) / std::complex<double>(0, 2); };
+      double largest   = 0;
+      for (long k = 0; k < N; ++k)
+        for (long i = 0; i < n; ++i)
+          for (long j = 0; j < n; ++j) largest = std::max(largest, std::abs(Gamma(k, i, j)));
+      for (long k = 0; k < N; ++k)
+        for (long i = 0; i < n; ++i)
+          for (long j = 0; j < n; ++j) {
+            auto const p         = models::spin_partner(i, j, n / 2);
+            auto const sign      = -p.sign;
+            auto const deviation = std::abs(Gamma(k, i, j) - sign * std::conj(Gamma(N - 1 - k, p.i, p.j)));
+            if (deviation > tolerance * largest)
+              throw std::invalid_argument(pre + "symtype=SPSU2 is spin symmetric, so Γ of " + to_string(block_element_t{name, i, j}) + " at ω = "
+                                          + dmft::detail::number(pts[k]) + " is " + (sign < 0 ? "-" : "") + "conj(Γ of "
+                                          + to_string(block_element_t{name, p.i, p.j}) + " at ω = " + dmft::detail::number(pts[N - 1 - k])
+                                          + "), but they differ by " + dmft::detail::number(deviation) + ", "
+                                          + dmft::detail::number(deviation / largest) + " of the largest element of Γ of " + name
+                                          + " (symmetry_tolerance " + dmft::detail::number(tolerance) + ")");
+          }
+    }
   }
 
 } // namespace nrgljubljana_interface

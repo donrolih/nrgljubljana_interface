@@ -60,6 +60,7 @@ namespace nrgljubljana_interface {
     h5_write(grp, "method", sp.method);
     h5_write(grp, "bandrescale", sp.bandrescale);
     h5_write(grp, "Gamma_floor", sp.Gamma_floor);
+    h5_write(grp, "symmetry_tolerance", sp.symmetry_tolerance);
     h5_write(grp, "model_parameters", sp.model_parameters);
     auto h_loc = grp.create_group("h_loc");
     for (auto const &[block, m] : sp.h_loc) h5_write(h_loc, block, m);
@@ -80,6 +81,8 @@ namespace nrgljubljana_interface {
     h5_read(grp, "bandrescale", sp.bandrescale);
     sp.Gamma_floor = solve_params_t{}.Gamma_floor; // absent in files written before it existed
     if (grp.has_key("Gamma_floor")) h5_read(grp, "Gamma_floor", sp.Gamma_floor);
+    sp.symmetry_tolerance = solve_params_t{}.symmetry_tolerance; // absent in files written before it existed
+    if (grp.has_key("symmetry_tolerance")) h5_read(grp, "symmetry_tolerance", sp.symmetry_tolerance);
     h5_read(grp, "model_parameters", sp.model_parameters);
     sp.h_loc.clear();
     if (grp.has_key("h_loc")) {

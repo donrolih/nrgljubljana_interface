@@ -464,6 +464,7 @@ namespace nrgljubljana_interface {
   }
 
   std::vector<twist_chain_t> solver_core::chains(std::vector<double> const &z, std::string const &log_file) {
+    check_symmetry(Delta_w, blocks_, constr_params.symtype, last_solve_params->symmetry_tolerance);
     auto const gamma = chain_gamma(Delta_w, blocks_, modes_, last_solve_params->Gamma_floor);
     unsigned longest = 0;
     nrg::param_section_t param;
@@ -501,7 +502,7 @@ namespace nrgljubljana_interface {
       throw std::invalid_argument("the chain was discretized with bandrescale=" + number(c.bandrescale) + ", the solve has bandrescale="
                                   + number(sp.bandrescale));
     check_model_files(model_files_, sp.model_parameters);
-    auto const h_loc = checked_h_loc(sp.h_loc, blocks_, constr_params.symtype);
+    auto const h_loc = checked_h_loc(sp.h_loc, blocks_, constr_params.symtype, sp.symmetry_tolerance);
     // The twist's own length; the chain may be longer (discretize gives every twist the longest)
     unsigned nmax = 0;
     (void)chain_param(c.z, nmax);

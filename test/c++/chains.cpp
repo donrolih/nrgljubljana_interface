@@ -64,6 +64,39 @@ namespace {
     m(1, 1) = d;
     return m;
   }
+  // The Nambu matrix of the orbitals of ε, the components d↑ of each orbital and then d↓† of each: [[ε↑, D], [D†, −ε↓ᵀ]]
+  nda::matrix<dcomplex> nambu(nda::matrix<dcomplex> const &eps_up, nda::matrix<dcomplex> const &eps_dn, nda::matrix<dcomplex> const &D) {
+    auto const n = eps_up.extent(0);
+    nda::matrix<dcomplex> h(2 * n, 2 * n);
+    for (long i = 0; i < n; ++i)
+      for (long j = 0; j < n; ++j) {
+        h(i, j)         = eps_up(i, j);
+        h(i, n + j)     = D(i, j);
+        h(n + i, j)     = std::conj(D(j, i));
+        h(n + i, n + j) = -eps_dn(j, i);
+      }
+    return h;
+  }
+
+  // Δ(ω) = v² (ω + iη − h)⁻¹ in every block: a bath of one level per component, the one-body matrix h
+  g_w_t bath(models::block_structure_t const &blocks, nda::matrix<dcomplex> const &h, double v = 0.3, double eta = 0.05) {
+    g_w_t Delta{test_mesh(), models::gf_struct(blocks)};
+    auto const n = h.extent(0);
+    for (long b = 0; b < long(blocks.size()); ++b) {
+      auto &d = Delta[b].data();
+      long k  = 0;
+      for (auto w : Delta[b].mesh()) {
+        nda::matrix<dcomplex> z = -h;
+        for (long i = 0; i < n; ++i) z(i, i) += double(w) + 1i * eta;
+        auto const g = nda::linalg::inv(z);
+        for (long i = 0; i < n; ++i)
+          for (long j = 0; j < n; ++j) d(k, i, j) = v * v * g(i, j);
+        ++k;
+      }
+    }
+    return Delta;
+  }
+
 
   // The index of a mesh point inside the band
   long inside(nrg::hybridization_t const &g) {
@@ -162,6 +195,76 @@ TEST(ChainGamma, Refused) {
   EXPECT_TRUE(contains(error_of([&] { chain_gamma(Delta, blocks, modes, 0.0); }), "does not have the blocks of G"));
   auto const good = flat(blocks, {m1(0.1), m1(0.1)});
   EXPECT_TRUE(contains(error_of([&] { chain_gamma(good, blocks, modes, -1.0); }), "floor must be finite"));
+}
+
+// ---- The symmetry of the symmetry type ----
+
+TEST(CheckSymmetry, SpinSymmetric) {
+  // A level with pairing, complex in one orbital (a gauge)
+  auto const one = models::block_structure("SPSU2", 1);
+  EXPECT_NO_THROW(check_symmetry(bath(one, nambu(m1(-0.2), m1(-0.2), m1(dcomplex(0.1, 0.05)))), one, "SPSU2", 1e-10));
+  // Two orbitals with complex hopping and singlet pairing (D symmetric)
+  auto const two = models::block_structure("SPSU2", 2);
+  auto const eps = m2(-0.2, dcomplex(0.03, 0.01), dcomplex(0.03, -0.01), 0.1);
+  EXPECT_NO_THROW(check_symmetry(bath(two, nambu(eps, eps, m2(0.1, 0.04, 0.04, 0.07))), two, "SPSU2", 1e-10));
+  // Only Γ is checked: a real part of Δ without the symmetry does not enter the chain
+  auto shifted = bath(one, nambu(m1(-0.2), m1(-0.2), m1(0.1)));
+  for (long k = 0; k < shifted[0].data().extent(0); ++k) shifted[0].data()(k, 0, 0) += 0.01;
+  EXPECT_NO_THROW(check_symmetry(shifted, one, "SPSU2", 1e-10));
+  // Other symmetry types have nothing to check
+  auto const qs = models::block_structure("QS", 1);
+  EXPECT_NO_THROW(check_symmetry(flat(qs, {m1(0.1)}), qs, "QS", 1e-10));
+}
+
+TEST(CheckSymmetry, Refused) {
+  auto const one   = models::block_structure("SPSU2", 1);
+  auto const field = bath(one, nambu(m1(-0.2), m1(-0.1), m1(0.1)));
+  auto e           = error_of([&] { check_symmetry(field, one, "SPSU2", 1e-10); });
+  EXPECT_TRUE(contains(e, "Δ: symtype=SPSU2 is spin symmetric, so Γ of nambu[0,0] at ω = -2 is conj(Γ of nambu[1,1] at ω = 2), but they "
+                          "differ by "))
+     << e;
+  EXPECT_TRUE(contains(e, "of the largest element of Γ of nambu (symmetry_tolerance 1e-10)")) << e;
+  // SPU1 admits the field
+  EXPECT_NO_THROW(check_symmetry(field, one, "SPU1", 1e-10));
+
+  // Triplet pairing between two orbitals (D antisymmetric)
+  auto const two = models::block_structure("SPSU2", 2);
+  auto const eps = m2(-0.2, 0, 0, -0.2);
+  e              = error_of([&] { check_symmetry(bath(two, nambu(eps, eps, m2(0, 0.05, -0.05, 0))), two, "SPSU2", 1e-10); });
+  EXPECT_TRUE(contains(e, "Δ: symtype=SPSU2 is spin symmetric, so Γ of nambu[0,3] at ω = -2 is -conj(Γ of nambu[2,1] at ω = 2)")) << e;
+
+  // The tolerance, relative to the largest element of Γ over all frequencies
+  auto Delta = bath(one, nambu(m1(-0.2), m1(-0.2), m1(0.1)));
+  Delta[0].data()(5, 0, 0) += 1e-12i;
+  EXPECT_NO_THROW(check_symmetry(Delta, one, "SPSU2", 1e-10));
+  e = error_of([&] { check_symmetry(Delta, one, "SPSU2", 1e-14); });
+  EXPECT_TRUE(contains(e, "so Γ of nambu[0,0] at ω = ")) << e;
+  EXPECT_TRUE(contains(e, "(symmetry_tolerance 1e-14)")) << e;
+  e = error_of([&] { check_symmetry(Delta, one, "QS", -1); });
+  EXPECT_TRUE(contains(e, "Δ: symmetry_tolerance must be finite and >= 0")) << e;
+  e = error_of([&] { check_symmetry(Delta, two, "SPSU2", 1e-10); });
+  EXPECT_TRUE(contains(e, "Δ: Δ does not have the blocks of G")) << e;
+}
+
+TEST(SolveParams, SymmetryToleranceInH5) {
+  solve_params_t sp;
+  EXPECT_EQ(sp.symmetry_tolerance, 1e-10);
+  sp.symmetry_tolerance = 1e-8;
+  {
+    h5::file f("solve_params.h5", 'w');
+    h5_write(f, "sp", sp);
+  }
+  {
+    h5::file f("solve_params.h5", 'r');
+    EXPECT_EQ(h5::read<solve_params_t>(f, "sp"), sp);
+  }
+  // A file without it (written before it existed) reads as the default
+  {
+    h5::file f("solve_params.h5", 'a');
+    h5::group(f).open_group("sp").unlink("symmetry_tolerance");
+  }
+  h5::file f("solve_params.h5", 'r');
+  EXPECT_EQ(h5::read<solve_params_t>(f, "sp").symmetry_tolerance, 1e-10);
 }
 
 // ---- The chains of the solver ----

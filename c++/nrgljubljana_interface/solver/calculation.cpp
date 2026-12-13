@@ -1,4 +1,5 @@
 #include "./calculation.hpp"
+#include "../dmft/common.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -238,8 +239,9 @@ namespace nrgljubljana_interface {
     return t;
   }
 
-  h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype) {
+  h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype, double tolerance) {
     std::string const pre = "h_loc: ";
+    if (not(std::isfinite(tolerance) and tolerance >= 0)) throw std::invalid_argument(pre + "symmetry_tolerance must be finite and >= 0");
     std::vector<std::string> names;
     for (auto const &b : blocks) names.push_back(b.name);
     for (auto const &[name, m] : h_loc)
@@ -262,13 +264,26 @@ namespace nrgljubljana_interface {
       for (long i = 0; i < n; ++i)
         for (long j = 0; j < n; ++j) {
           auto const d = std::abs(m(i, j) - std::conj(m(j, i)));
-          if (d > 1e-10 * largest)
+          if (d > tolerance * largest)
             throw std::invalid_argument(pre + b.name + " is not Hermitian: " + to_string(block_element_t{b.name, i, j}) + " and "
-                                        + to_string(block_element_t{b.name, j, i}) + " differ by " + std::to_string(d) + " from conjugates");
+                                        + to_string(block_element_t{b.name, j, i}) + " differ by " + dmft::detail::number(d) + " from conjugates, "
+                                        + dmft::detail::number(d / largest) + " of the largest element of " + b.name + " (symmetry_tolerance "
+                                        + dmft::detail::number(tolerance) + ")");
           h(i, j) = (m(i, j) + std::conj(m(j, i))) / 2.0;
         }
       if (symtype == "ISO" and largest > 0)
         throw std::invalid_argument(pre + "symtype=ISO admits no one-body term (it breaks the isospin symmetry); " + b.name + " is nonzero");
+      if (symtype == "SPSU2")
+        for (long i = 0; i < n; ++i)
+          for (long j = 0; j < n; ++j) {
+            auto const p = models::spin_partner(i, j, n / 2);
+            auto const d = std::abs(h(i, j) - p.sign * std::conj(h(p.i, p.j)));
+            if (d > tolerance * largest)
+              throw std::invalid_argument(pre + "symtype=SPSU2 is spin symmetric (no field, singlet pairing), so " + to_string(block_element_t{b.name, i, j})
+                                          + " = " + (p.sign < 0 ? "-" : "") + "conj(" + to_string(block_element_t{b.name, p.i, p.j})
+                                          + "), but they differ by " + dmft::detail::number(d) + ", " + dmft::detail::number(d / largest)
+                                          + " of the largest element of " + b.name + " (symmetry_tolerance " + dmft::detail::number(tolerance) + ")");
+          }
     }
     return result;
   }

@@ -100,6 +100,11 @@ namespace nrgljubljana_interface {
     /// the script route raises each element of −Im Δ below it).
     double Gamma_floor = 1e-8;
 
+    /// How far h_loc may depart from Hermiticity, and h_loc and Γ = (Δ† − Δ)/2i from the symmetry the symmetry type
+    /// implies (SPSU2: spin symmetry in the Nambu block), relative to the largest element of the block; beyond it the
+    /// solve is refused, naming the element.
+    double symmetry_tolerance = 1e-10;
+
     /// Model parameters (name to value map, e.g. U1, eps1).
     std::map<std::string, double> model_parameters;
 

@@ -31,6 +31,7 @@ class test_SIAM(unittest.TestCase):
         sp["Tmin"] = 1e-4
         sp["keep"] = 50
         sp["keepenergy"] = 6.0
+        sp["symmetry_tolerance"] = 1e-9
 
         # Model Parameters
         mp = {}
@@ -53,6 +54,7 @@ class test_SIAM(unittest.TestCase):
 
         # Rerun the Solver and Compare
         S_old = HDFArchive('Solver.h5', 'r')['S']
+        self.assertEqual(S_old.last_solve_params.symmetry_tolerance, 1e-9)
         S_old.solve(S_old.last_solve_params)
         assert_block_gfs_are_close(S_old.G_w, S.G_w, 1e-12)
 

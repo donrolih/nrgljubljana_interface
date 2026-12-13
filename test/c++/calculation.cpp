@@ -108,6 +108,20 @@ namespace {
     m(1, 1) = d;
     return m;
   }
+  // The Nambu matrix of the orbitals of ε, the components d↑ of each orbital and then d↓† of each: [[ε↑, D], [D†, −ε↓ᵀ]]
+  nda::matrix<dcomplex> nambu(nda::matrix<dcomplex> const &eps_up, nda::matrix<dcomplex> const &eps_dn, nda::matrix<dcomplex> const &D) {
+    auto const n = eps_up.extent(0);
+    nda::matrix<dcomplex> h(2 * n, 2 * n);
+    for (long i = 0; i < n; ++i)
+      for (long j = 0; j < n; ++j) {
+        h(i, j)         = eps_up(i, j);
+        h(i, n + j)     = D(i, j);
+        h(n + i, j)     = std::conj(D(j, i));
+        h(n + i, n + j) = -eps_dn(j, i);
+      }
+    return h;
+  }
+
 
   // The files of the solver for the chain of its modes, with every operator of modeloperators.m requested (so that
   // each definition is evaluated; the imaginary parts of the Hartree terms only in a complex run, as a real one
@@ -175,39 +189,75 @@ TEST(Syntax, OperatorNames) {
 
 TEST(HLoc, Checked) {
   auto const qs = models::block_structure("QS", 2);
-  auto h        = checked_h_loc({}, qs, "QS");
+  auto h        = checked_h_loc({}, qs, "QS", 1e-10);
   ASSERT_EQ(h.at("imp").shape(), (std::array<long, 2>{2, 2}));
   for (long i = 0; i < 2; ++i)
     for (long j = 0; j < 2; ++j) EXPECT_EQ(h.at("imp")(i, j), 0.0);
   // The Hermitian part, within the tolerance
-  h = checked_h_loc({{"imp", m2(-0.1, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01 + 1e-13), 0.3)}}, qs, "QS");
+  h = checked_h_loc({{"imp", m2(-0.1, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01 + 1e-13), 0.3)}}, qs, "QS", 1e-10);
   EXPECT_NEAR(std::abs(h.at("imp")(1, 0) - dcomplex(0.02, -0.01 + 5e-14)), 0, 1e-16);
   EXPECT_EQ(h.at("imp")(0, 1), std::conj(h.at("imp")(1, 0)));
   EXPECT_TRUE(is_complex(h));
-  EXPECT_FALSE(is_complex(checked_h_loc({{"imp", m2(-0.1, 0.02, 0.02, 0.3)}}, qs, "QS")));
+  EXPECT_FALSE(is_complex(checked_h_loc({{"imp", m2(-0.1, 0.02, 0.02, 0.3)}}, qs, "QS", 1e-10)));
 
-  auto e = error_of([&] { checked_h_loc({{"up", m1(0)}}, qs, "QS"); });
+  auto e = error_of([&] { checked_h_loc({{"up", m1(0)}}, qs, "QS", 1e-10); });
   EXPECT_TRUE(contains(e, "h_loc: up is not a block (blocks: imp)")) << e;
-  e = error_of([&] { checked_h_loc({{"imp", m1(0)}}, qs, "QS"); });
+  e = error_of([&] { checked_h_loc({{"imp", m1(0)}}, qs, "QS", 1e-10); });
   EXPECT_TRUE(contains(e, "imp is 1x1, the block is 2x2")) << e;
-  e = error_of([&] { checked_h_loc({{"imp", m2(0, 0.1, 0.2, 0)}}, qs, "QS"); });
+  e = error_of([&] { checked_h_loc({{"imp", m2(0, 0.1, 0.2, 0)}}, qs, "QS", 1e-10); });
   EXPECT_TRUE(contains(e, "imp is not Hermitian: imp[0,1] and imp[1,0]")) << e;
-  e = error_of([&] { checked_h_loc({{"imp", m1(-0.5)}}, models::block_structure("ISO", 1), "ISO"); });
+  e = error_of([&] { checked_h_loc({{"imp", m1(-0.5)}}, models::block_structure("ISO", 1), "ISO", 1e-10); });
   EXPECT_TRUE(contains(e, "symtype=ISO admits no one-body term")) << e;
-  EXPECT_EQ(checked_h_loc({{"imp", m1(0)}}, models::block_structure("ISO", 1), "ISO").at("imp")(0, 0), 0.0);
+  EXPECT_EQ(checked_h_loc({{"imp", m1(0)}}, models::block_structure("ISO", 1), "ISO", 1e-10).at("imp")(0, 0), 0.0);
+}
+
+TEST(HLoc, SpinSymmetry) {
+  auto const one = models::block_structure("SPSU2", 1);
+  // A level with pairing, complex in one orbital (a gauge)
+  auto const h = checked_h_loc({{"nambu", m2(-0.1, dcomplex(0.05, 0.02), dcomplex(0.05, -0.02), 0.1)}}, one, "SPSU2", 1e-10);
+  EXPECT_EQ(h.at("nambu")(1, 1), 0.1);
+  // A field: ε↑ = -0.1, ε↓ = -0.08 (the hole part is -ε↓)
+  auto const field = m2(-0.1, 0.05, 0.05, 0.08);
+  auto e           = error_of([&] { checked_h_loc({{"nambu", field}}, one, "SPSU2", 1e-10); });
+  EXPECT_TRUE(contains(e, "h_loc: symtype=SPSU2 is spin symmetric (no field, singlet pairing), so nambu[0,0] = -conj(nambu[1,1]), but they "
+                          "differ by 0.02, 0.2 of the largest element of nambu (symmetry_tolerance 1e-10)"))
+     << e;
+  // SPU1 admits the field, U1 any Hermitian matrix
+  EXPECT_EQ(checked_h_loc({{"nambu", field}}, models::block_structure("SPU1", 1), "SPU1", 1e-10).at("nambu")(1, 1), 0.08);
+  EXPECT_EQ(checked_h_loc({{"ud", m2(-0.1, 0.02, 0.02, 0.08)}}, models::block_structure("U1", 1), "U1", 1e-10).at("ud")(1, 1), 0.08);
+
+  // Two orbitals with complex hopping: singlet pairing (D symmetric), not triplet (D antisymmetric), no field
+  auto const two = models::block_structure("SPSU2", 2);
+  auto const eps = m2(-0.2, dcomplex(0.03, 0.01), dcomplex(0.03, -0.01), 0.1);
+  EXPECT_NO_THROW(checked_h_loc({{"nambu", nambu(eps, eps, m2(0.1, 0.04, 0.04, 0.07))}}, two, "SPSU2", 1e-10));
+  e = error_of([&] { checked_h_loc({{"nambu", nambu(eps, eps, m2(0, 0.04, -0.04, 0))}}, two, "SPSU2", 1e-10); });
+  EXPECT_TRUE(contains(e, "so nambu[0,3] = conj(nambu[2,1]), but they differ by 0.08")) << e;
+  e = error_of([&] { checked_h_loc({{"nambu", nambu(eps, m2(-0.2, 0, 0, 0.1), m2(0.1, 0.04, 0.04, 0.07))}}, two, "SPSU2", 1e-10); });
+  EXPECT_TRUE(contains(e, "so nambu[0,1] = -conj(nambu[2,3])")) << e;
+
+  // The tolerance, relative to the largest element
+  auto const nearly = m2(-0.1, 0.05, 0.05, 0.1 + 1e-12);
+  EXPECT_NO_THROW(checked_h_loc({{"nambu", nearly}}, one, "SPSU2", 1e-10));
+  e = error_of([&] { checked_h_loc({{"nambu", nearly}}, one, "SPSU2", 1e-12); });
+  EXPECT_TRUE(contains(e, "so nambu[0,0] = -conj(nambu[1,1])")) << e;
+  EXPECT_TRUE(contains(e, "(symmetry_tolerance 1e-12)")) << e;
+  e = error_of([&] { checked_h_loc({}, one, "SPSU2", -1); });
+  EXPECT_TRUE(contains(e, "h_loc: symmetry_tolerance must be finite and >= 0")) << e;
+  e = error_of([&] { checked_h_loc({}, one, "QS", std::nan("")); });
+  EXPECT_TRUE(contains(e, "h_loc: symmetry_tolerance must be finite and >= 0")) << e;
 }
 
 TEST(HLoc, Text) {
   std::vector<std::string> const two{"d[1]", "d[2]"};
   auto const qs = models::block_structure("QS", 2);
-  EXPECT_EQ(hloc_text(checked_h_loc({{"imp", m2(-0.2, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}}, qs, "QS"), qs, two),
+  EXPECT_EQ(hloc_text(checked_h_loc({{"imp", m2(-0.2, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}}, qs, "QS", 1e-10), qs, two),
             "Hloc = (-0.2) number[d[1]]\n"
             "  + withAdjoint[(0.01 + 0.02 I), hoppingElement[d[1], d[2], UP, UP]]\n"
             "  + withAdjoint[(0.01 + 0.02 I), hoppingElement[d[1], d[2], DO, DO]];\n");
   auto const qsz = models::block_structure("QSZ", 1);
-  EXPECT_EQ(hloc_text(checked_h_loc({{"up", m1(-0.2)}, {"dn", m1(1e-5)}}, qsz, "QSZ"), qsz, {"d[]"}),
+  EXPECT_EQ(hloc_text(checked_h_loc({{"up", m1(-0.2)}, {"dn", m1(1e-5)}}, qsz, "QSZ", 1e-10), qsz, {"d[]"}),
             "Hloc = (-0.2) number[d[], UP]\n  + (1*^-05) number[d[], DO];\n");
-  EXPECT_EQ(hloc_text(checked_h_loc({}, qsz, "QSZ"), qsz, {"d[]"}), "Hloc = 0;\n");
+  EXPECT_EQ(hloc_text(checked_h_loc({}, qsz, "QSZ", 1e-10), qsz, {"d[]"}), "Hloc = 0;\n");
 }
 
 // The correlators of every element of every block, and χ of every pair of orbitals

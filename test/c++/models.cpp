@@ -97,6 +97,25 @@ TEST(Models, ComponentLabels) {
   EXPECT_NE(error_of([] { component_labels(block_structure("QS", 2), {"d"}); }).find("orbital 1 has no label"), std::string::npos);
 }
 
+TEST(Models, SpinPartner) {
+  auto const expect = [](spin_partner_t p, long i, long j, double sign) {
+    EXPECT_EQ(p.i, i);
+    EXPECT_EQ(p.j, j);
+    EXPECT_EQ(p.sign, sign);
+  };
+  // One orbital: the particle 0, the hole 1
+  expect(spin_partner(0, 0, 1), 1, 1, -1);
+  expect(spin_partner(1, 1, 1), 0, 0, -1);
+  expect(spin_partner(0, 1, 1), 1, 0, 1);
+  expect(spin_partner(1, 0, 1), 0, 1, 1);
+  // Two orbitals: the particles 0, 1, the holes 2, 3
+  expect(spin_partner(0, 1, 2), 2, 3, -1);
+  expect(spin_partner(0, 3, 2), 2, 1, 1);
+  expect(spin_partner(3, 0, 2), 1, 2, 1);
+  EXPECT_THROW(spin_partner(2, 0, 1), std::invalid_argument);
+  EXPECT_THROW(spin_partner(0, 0, 0), std::invalid_argument);
+}
+
 TEST(Models, BlockStructureRefused) {
   EXPECT_NE(error_of([] { block_structure("P", 1); }).find("symtype=P"), std::string::npos);
   EXPECT_NE(error_of([] { block_structure("QS", 0); }).find("at least one impurity orbital"), std::string::npos);

@@ -77,9 +77,11 @@ namespace nrgljubljana_interface {
   /**
    * h_loc checked against the blocks, every block present (zero if not given), each matrix the Hermitian part of the
    * given one. Throws std::invalid_argument for a name that is not a block, a matrix of another size, one that is not
-   * Hermitian within 1e-10 of its largest element, or a nonzero element in ISO.
+   * Hermitian within the tolerance relative to its largest element, a nonzero element in ISO, in SPSU2 one that is not
+   * spin symmetric within the tolerance (models::spin_partner: no field, singlet pairing), and a tolerance that is
+   * negative or not finite.
    */
-  h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype);
+  h_loc_t checked_h_loc(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::string const &symtype, double tolerance);
 
   /// Hloc = Σ ε_ij c_i† c_j over the components of each block (both spins for a component of both), as nrginit++ text
   std::string hloc_text(h_loc_t const &h_loc, models::block_structure_t const &blocks, std::vector<std::string> const &orbitals);

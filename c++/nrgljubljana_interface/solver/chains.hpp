@@ -42,4 +42,15 @@ namespace nrgljubljana_interface {
    */
   chain_gamma_t chain_gamma(g_w_t const &Delta, models::block_structure_t const &blocks, std::vector<models::chain_mode_t> const &modes, double floor);
 
+  /**
+   * Refuses a Δ whose spectrum Γ = (Δ† − Δ)/2i, which the chain is made of, lacks the symmetry the symmetry type
+   * implies, beyond the tolerance relative to the largest element of Γ in its block (over all frequencies). SPSU2:
+   * spin symmetric, Γ(ω) = −J conj(Γ(−ω)) J in each Nambu block (models::spin_partner with the opposite sign: Γ of the
+   * holes at ω is Γ of the particles at −ω, transposed, and the anomalous part that of singlet pairing); the other
+   * symmetry types have nothing to check here. Throws std::invalid_argument naming the element, the frequency and the
+   * deviation, for Δ without the blocks, on a mesh not symmetric in ω, or for a tolerance that is negative or not
+   * finite.
+   */
+  void check_symmetry(g_w_t const &Delta, models::block_structure_t const &blocks, std::string const &symtype, double tolerance);
+
 } // namespace nrgljubljana_interface
