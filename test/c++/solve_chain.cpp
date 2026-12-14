@@ -14,6 +14,7 @@
 #include <nda/linalg.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <complex>
 #include <filesystem>
@@ -381,15 +382,34 @@ namespace {
     return result;
   }
 
-  // A fresh directory under the working directory, removed at the end of the test
+  // The test's full name with only letters, digits and _, e.g. for a path of its own
+  std::string test_name() {
+    auto const *info = ::testing::UnitTest::GetInstance()->current_test_info();
+    std::string s    = std::string(info->test_suite_name()) + "." + info->name();
+    for (auto &ch : s)
+      if (not std::isalnum(static_cast<unsigned char>(ch)) and ch != '.') ch = '_';
+    return s;
+  }
+
+  // A fresh directory under the working directory, of this test and name, removed at the end of the test
   struct scratch_dir {
     std::filesystem::path path;
-    explicit scratch_dir(std::string const &name) : path(std::filesystem::absolute("solve_chain-" + name)) {
+    explicit scratch_dir(std::string const &name) : path(std::filesystem::absolute("solve_chain-" + test_name() + "-" + name)) {
       std::filesystem::remove_all(path);
       std::filesystem::create_directories(path);
     }
     ~scratch_dir() { std::filesystem::remove_all(path); }
   };
+
+  // The name of a test of case i of matrix_cases(normal): its label with only letters, digits and _
+  auto case_name(bool normal) {
+    return [normal](::testing::TestParamInfo<long> const &info) {
+      std::string s = matrix_cases(normal).at(info.param).label;
+      for (auto &ch : s)
+        if (not std::isalnum(static_cast<unsigned char>(ch))) ch = '_';
+      return s;
+    };
+  }
 
 } // namespace
 
@@ -469,11 +489,17 @@ TEST(SolveChain, NonInteracting) {
 // differ by the constant. The expectation values and G of every element from the bins must agree.
 // U = 0 in the matrix blocks of U1, SPSU2 and SPU1 (one and two orbitals, real and complex) and a side-coupled orbital
 // in SPSU2: each element of G is its sign times the function of its spectrum
-TEST(SolveChain, NonInteractingMatrixBlocks) {
-  for (auto const &k : matrix_cases(false)) {
-    auto S = make_solver(k.model, k.symtype, k.Nmax);
-    expect_resolvent(S, run(S, k, false), k.himp, k.c, k.label);
-  }
+class NonInteractingMatrixBlocks : public ::testing::TestWithParam<long> {};
+
+TEST_P(NonInteractingMatrixBlocks, Case) {
+  auto const k = matrix_cases(false).at(GetParam());
+  auto S       = make_solver(k.model, k.symtype, k.Nmax);
+  expect_resolvent(S, run(S, k, false), k.himp, k.c, k.label);
+}
+
+INSTANTIATE_TEST_SUITE_P(SolveChain, NonInteractingMatrixBlocks, ::testing::Range(0L, long(matrix_cases(false).size())), case_name(false));
+
+TEST(SolveChain, NonInteractingSideCoupledNambu) {
   scratch_dir const models("models-nambu");
   std::ofstream(models.path / "side.m") << "def1ch[2];\nHint = U1 hubbard[d[]] + Ua hubbard[a[]];\n";
   auto S           = make_solver((models.path / "side.m").string(), "SPSU2", 2);
@@ -489,29 +515,32 @@ TEST(SolveChain, NonInteractingMatrixBlocks) {
 
 // U != 0: Σ = Σ_H + I - F_l G⁻¹ F_r from the bins (each element its sign times its spectrum) and the Hartree
 // singlets against Σ = G₀⁻¹ - G⁻¹, G₀ the resolvent without Hint; both exact on a short chain with every state kept
-TEST(SolveChain, SelfEnergy) {
-  for (auto const &k : matrix_cases(true)) {
-    auto S             = make_solver(k.model, k.symtype, k.Nmax);
-    auto const t       = run(S, k, true);
-    long const N       = long(k.c.E.size()) - 1;
-    auto const Sigma_H = hartree(S, t);
-    double largest     = 0;
-    for (auto const z : {dcomplex(0.3, 0.2), dcomplex(-0.5, 0.15), dcomplex(0.05, 0.3)}) {
-      auto const G   = blocks_at(S, t, "G", z);
-      auto const F_l = blocks_at(S, t, "F_l", z);
-      auto const F_r = blocks_at(S, t, "F_r", z);
-      auto const I   = blocks_at(S, t, "I", z);
-      for (auto const &[block, g] : G) {
-        cmatrix const g_inv = nda::linalg::inv(g);
-        cmatrix const IFG   = Sigma_H.at(block) + I.at(block) - F_l.at(block) * g_inv * F_r.at(block);
-        cmatrix const Dyson = nda::linalg::inv(resolvent(z, k.himp.at(block), S.chain_modes(), block, k.c, N)) - g_inv;
-        largest             = std::max(largest, largest_abs(Dyson));
-        EXPECT_LT(largest_abs(cmatrix(IFG - Dyson)), 1e-4 * (1 + largest_abs(Dyson))) << k.label << " " << block << " at z=" << z;
-      }
+class SelfEnergy : public ::testing::TestWithParam<long> {};
+
+TEST_P(SelfEnergy, Case) {
+  auto const k       = matrix_cases(true).at(GetParam());
+  auto S             = make_solver(k.model, k.symtype, k.Nmax);
+  auto const t       = run(S, k, true);
+  long const N       = long(k.c.E.size()) - 1;
+  auto const Sigma_H = hartree(S, t);
+  double largest     = 0;
+  for (auto const z : {dcomplex(0.3, 0.2), dcomplex(-0.5, 0.15), dcomplex(0.05, 0.3)}) {
+    auto const G   = blocks_at(S, t, "G", z);
+    auto const F_l = blocks_at(S, t, "F_l", z);
+    auto const F_r = blocks_at(S, t, "F_r", z);
+    auto const I   = blocks_at(S, t, "I", z);
+    for (auto const &[block, g] : G) {
+      cmatrix const g_inv = nda::linalg::inv(g);
+      cmatrix const IFG   = Sigma_H.at(block) + I.at(block) - F_l.at(block) * g_inv * F_r.at(block);
+      cmatrix const Dyson = nda::linalg::inv(resolvent(z, k.himp.at(block), S.chain_modes(), block, k.c, N)) - g_inv;
+      largest             = std::max(largest, largest_abs(Dyson));
+      EXPECT_LT(largest_abs(cmatrix(IFG - Dyson)), 1e-4 * (1 + largest_abs(Dyson))) << k.label << " " << block << " at z=" << z;
     }
-    EXPECT_GT(largest, 0.05) << k.label; // the interaction acts
   }
+  EXPECT_GT(largest, 0.05) << k.label; // the interaction acts
 }
+
+INSTANTIATE_TEST_SUITE_P(SolveChain, SelfEnergy, ::testing::Range(0L, long(matrix_cases(true).size())), case_name(true));
 
 TEST(SolveChain, SideCoupledAgainstSide) {
   scratch_dir const dir("side");

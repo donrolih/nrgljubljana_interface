@@ -1,8 +1,8 @@
 // Chemical potential (dmft/loop/mu_control) and hybridization_from_Gamma (dmft/causality). No NRG run.
 //
 // The lattice is a tabulated smooth band, ρ ∝ (1 − ε²)² on [−1, 1], with Σ = −10⁻⁴ i: its spectral function is C¹ at
-// the band edges, so the spectral weight on the mesh is 1 well within weight_tol. The filling n(μ) of the same
-// lattice and occupancy, found by bisection, is the reference for the root.
+// the band edges, so the spectral weight on the mesh is 1 well within weight_tol. A goal is the filling n(μ) of the same
+// lattice and occupancy at a target μ, which is then the root.
 
 #include <gtest/gtest.h>
 
@@ -59,15 +59,6 @@ namespace {
 
     double filling(double mu) const { return occupancy(lattice.local_gf(Sigma, mu), T, degeneracy).total; }
 
-    // The μ with n(μ) = goal, by bisection in [lo, hi]
-    double bisection(double goal, double lo, double hi) const {
-      for (int i = 0; i < 32; ++i) {
-        double const mid = (lo + hi) / 2;
-        (filling(mid) < goal ? lo : hi) = mid;
-      }
-      return (lo + hi) / 2;
-    }
-
     mu_input_t input(double mu = mu0) const { return {Sigma, mu, T, degeneracy}; }
   };
 
@@ -114,8 +105,7 @@ TEST(MuControl, Bracketed) {
     auto const adjusted = mu_control_t{with_goal(goal)}.adjust(s.input(), s.lattice);
     EXPECT_EQ(adjusted.report.status, "bracketed") << "target " << target;
     ASSERT_TRUE(adjusted.report.mu_root.has_value());
-    double const reference = s.bisection(goal, mu0 - 0.1, mu0 + 0.1);
-    EXPECT_NEAR(*adjusted.report.mu_root, reference, 1e-6) << "target " << target;
+    EXPECT_NEAR(*adjusted.report.mu_root, target, 1e-6) << "target " << target; // n(target) = goal
     EXPECT_NEAR(adjusted.mu_next, *adjusted.report.mu_root, 1e-15);
     EXPECT_LE(std::abs(adjusted.report.filling_next - goal), 1e-6);
     EXPECT_LE(adjusted.report.evaluations, 12);

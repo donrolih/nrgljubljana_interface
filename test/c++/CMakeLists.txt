@@ -11,17 +11,39 @@ set(solver_tests siam.cpp solver_hdf5.cpp raw_results.cpp independent_solves.cpp
 set(long_tests)
 set(all_tests ${unit_tests} ${solver_tests} ${long_tests})
 
+# Tests registered as one CTest test per gtest test, named <file>.<suite>.<test>, so that they run in parallel
+include(GoogleTest)
+set(split_tests solve_chain.cpp dmft_loop.cpp dmft_mu_control.cpp)
+
 foreach(test ${all_tests})
   get_filename_component(test_name ${test} NAME_WE)
   get_filename_component(test_dir ${test} DIRECTORY)
   add_executable(${test_name} ${test})
   target_link_libraries(${test_name} ${PROJECT_NAME}::${PROJECT_NAME}_c ${PROJECT_NAME}_warnings gtest_main)
   set_property(TARGET ${test_name} PROPERTY RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test_dir})
-  add_test(NAME ${test_name} COMMAND ${test_name} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test_dir})
-  set_property(TEST ${test_name} APPEND PROPERTY ENVIRONMENT
-    PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
-    NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
-  )
+  if(test IN_LIST split_tests)
+    if(test IN_LIST unit_tests)
+      set(label unit)
+    elseif(test IN_LIST solver_tests)
+      set(label solver)
+    else()
+      set(label long)
+    endif()
+    # One value per property: a list in PROPERTIES would be split at its semicolons
+    gtest_discover_tests(${test_name}
+      TEST_PREFIX "${test_name}."
+      WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test_dir}
+      DISCOVERY_MODE PRE_TEST
+      PROPERTIES ENVIRONMENT "NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models"
+                 ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${nrgljubljana_BINARY_DIR}/tools"
+                 LABELS ${label})
+  else()
+    add_test(NAME ${test_name} COMMAND ${test_name} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test_dir})
+    set_property(TEST ${test_name} APPEND PROPERTY ENVIRONMENT
+      PATH=${nrgljubljana_BINARY_DIR}/tools:$ENV{PATH}
+      NRGIF_MODEL_DIR=${PROJECT_SOURCE_DIR}/models
+    )
+  endif()
   # Run clang-tidy if found
   if(CLANG_TIDY_EXECUTABLE)
     set_target_properties(${test_name} PROPERTIES CXX_CLANG_TIDY "${CLANG_TIDY_EXECUTABLE}")
@@ -44,8 +66,10 @@ endforeach()
 
 foreach(label unit solver long)
   foreach(test ${${label}_tests})
-    get_filename_component(test_name ${test} NAME_WE)
-    set_property(TEST ${test_name} APPEND PROPERTY LABELS ${label})
+    if(NOT test IN_LIST split_tests)
+      get_filename_component(test_name ${test} NAME_WE)
+      set_property(TEST ${test_name} APPEND PROPERTY LABELS ${label})
+    endif()
   endforeach()
 endforeach()
 
