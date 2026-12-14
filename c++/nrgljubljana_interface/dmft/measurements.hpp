@@ -30,7 +30,7 @@ namespace nrgljubljana_interface::dmft {
    * exactly the blocks of G with positive counts, and holes of a block not in G, outside it or given twice.
    */
   occupancy_t occupancy(g_w_t const &G, double T, std::map<std::string, long> const &degeneracy,
-                        std::map<std::string, std::vector<long>> const &holes = {}, double epsabs = 1e-10, double epsrel = 1e-9);
+                        holes_t const &holes = {}, double epsabs = 1e-10, double epsrel = 1e-9);
 
   /// ∫ A_ij(ω) dω per block, Hermitian: 1 on the diagonal for a normalized G, up to the weight beyond the mesh
   block_matrices_t spectral_weight(g_w_t const &G);

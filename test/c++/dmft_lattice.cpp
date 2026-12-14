@@ -5,10 +5,14 @@
 // semicircle is sampled uniformly in θ, which resolves the band edges, as dmft-jamova's DOS.dat; with NRG Ljubljana's
 // hilb tool (analytic, Steffen) that table agrees with the closed form to about 1e-9 away from the edges, so the
 // tolerance against bethe_lattice_t is 1e-7.
+//
+// A Nambu block (d↑, d↓†) has its hole at index 1: its G0 is compared with direct integration of
+// ρ(ε) (ζ − ετ₃)⁻¹, ζ = ω + μτ₃ − Σ, and Δ with ζ − G0⁻¹.
 
 #include <gtest/gtest.h>
 
 #include <nrgljubljana_interface/dmft/lattice/bethe_lattice.hpp>
+#include <nrgljubljana_interface/dmft/lattice/callable_lattice.hpp>
 #include <nrgljubljana_interface/dmft/lattice/tabulated_lattice.hpp>
 #include <nrgljubljana_interface/nrg/integrate.hpp>
 
@@ -20,6 +24,8 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <map>
+#include <memory>
 #include <numbers>
 #include <stdexcept>
 #include <string>
@@ -128,6 +134,44 @@ namespace {
   double const D  = 1.3;
   double const mu = 0.2;
 
+  holes_t const nambu_holes{{"nambu", {1}}};
+
+  cmatrix tau3() { return make_matrix({{1.0, 0.0}, {0.0, -1.0}}); }
+
+  // Causal, with pairing, and no particle-hole relation between the diagonal elements
+  cmatrix sigma_nambu(double w) {
+    return make_matrix({{0.15 + 0.2 / (w + dcomplex(0.3, 0.5)) - dcomplex(0, 0.05), 0.12},
+                        {0.12, -0.1 + 0.1 / (w + dcomplex(-0.2, 0.4)) - dcomplex(0, 0.07)}});
+  }
+  cmatrix sigma_nambu_diagonal(double w) {
+    cmatrix m = sigma_nambu(w);
+    m(0, 1) = m(1, 0) = 0;
+    return m;
+  }
+
+  template <typename F> g_w_t make_nambu(refreq_log const &mesh, F f) {
+    g_w_t S{mesh, triqs::gfs::gf_struct_t{{"nambu", 2}}};
+    auto const &pts = mesh.points();
+    for (long k = 0; k < long(pts.size()); ++k) {
+      cmatrix const m = f(pts[k]);
+      for (long i = 0; i < 2; ++i)
+        for (long j = 0; j < 2; ++j) S[0].data()(k, i, j) = m(i, j);
+    }
+    return S;
+  }
+
+  // ∫ ρ(ε) (ζ − ετ₃)⁻¹ dε for the semicircle, as bethe_quadrature
+  cmatrix nambu_quadrature(cmatrix const &zeta, double D) {
+    long const N = 2000;
+    cmatrix sum(2, 2);
+    sum = 0;
+    for (long j = 0; j < N; ++j) {
+      double const theta = 2 * std::numbers::pi * double(j) / double(N);
+      sum += std::pow(std::sin(theta), 2) * nda::linalg::inv(cmatrix(zeta - D * std::cos(theta) * tau3()));
+    }
+    return sum * (2.0 / std::numbers::pi) * (std::numbers::pi / double(N));
+  }
+
 } // namespace
 
 TEST(Lattice, BetheAgainstQuadrature) {
@@ -227,6 +271,73 @@ TEST(Lattice, ReadDos) {
   std::filesystem::remove(path);
 }
 
+TEST(Lattice, NambuAgainstQuadrature) {
+  auto const mesh = test_mesh();
+  auto const &pts = mesh.points();
+  bethe_lattice_t const bethe(D);
+  tabulated_lattice_t const dos(semicircle(D));
+  for (auto const &Sigma : {make_nambu(mesh, sigma_nambu), make_nambu(mesh, sigma_nambu_diagonal)}) {
+    auto const [G_loc, Delta] = bethe.self_consistency(Sigma, mu, nambu_holes);
+    for (long k = 0; k < long(pts.size()); ++k) {
+      cmatrix const zeta = pts[k] * id(2) + mu * tau3() - at(Sigma[0].data(), k);
+      cmatrix const G    = at(G_loc[0].data(), k);
+      EXPECT_LT(double(max_element(abs(G - nambu_quadrature(zeta, D)))), 1e-10) << "k = " << k;
+      EXPECT_LT(double(max_element(abs(at(Delta[0].data(), k) - cmatrix(zeta - nda::linalg::inv(G))))), 1e-10) << "k = " << k;
+      EXPECT_LT(double(max_element(abs(at(Delta[0].data(), k) - cmatrix(D * D / 4 * tau3() * G * tau3())))), 1e-12) << "k = " << k;
+    }
+    auto const [T0, T1] = dos.moments(Sigma, mu, nambu_holes);
+    auto const [B0, B1] = bethe.moments(Sigma, mu, nambu_holes);
+    EXPECT_LT(max_abs_diff(T0, B0), 1e-7);
+    EXPECT_LT(max_abs_diff(T1, B1), 1e-7);
+    EXPECT_EQ(max_abs_diff(bethe.local_gf(Sigma, mu, nambu_holes), B0), 0.0);
+  }
+}
+
+// Without pairing the hole of a Nambu block is that of a normal block: G_hh(ω) = −conj G(−ω) for Σ_hh(ω) = −conj Σ(−ω)
+TEST(Lattice, NambuHoleOfANormalBlock) {
+  auto const mesh = test_mesh();
+  auto const &pts = mesh.points();
+  long const nw   = long(pts.size());
+  for (long k = 0; k < nw; ++k) ASSERT_NEAR(pts[nw - 1 - k], -pts[k], 1e-12 * std::abs(pts[k]));
+  g_w_t normal{mesh, triqs::gfs::gf_struct_t{{"imp", 1}}};
+  for (long k = 0; k < nw; ++k) normal[0].data()(k, 0, 0) = sigma_imp(pts[k])(0, 0);
+  auto const nambu = make_nambu(mesh, [](double w) { return make_matrix({{sigma_imp(w)(0, 0), 0.0}, {0.0, -std::conj(sigma_imp(-w)(0, 0))}}); });
+  for (bool tabulated : {false, true}) {
+    std::unique_ptr<lattice_t> lattice;
+    if (tabulated)
+      lattice = std::make_unique<tabulated_lattice_t>(semicircle(D, 2601, 0.1));
+    else
+      lattice = std::make_unique<bethe_lattice_t>(D);
+    auto const [G, Delta]   = lattice->self_consistency(normal, mu);
+    auto const [N, Delta_n] = lattice->self_consistency(nambu, mu, nambu_holes);
+    for (long k = 0; k < nw; ++k) {
+      EXPECT_LT(std::abs(N[0].data()(k, 0, 0) - G[0].data()(k, 0, 0)), 1e-12) << "k = " << k;
+      EXPECT_LT(std::abs(N[0].data()(k, 1, 1) + std::conj(G[0].data()(nw - 1 - k, 0, 0))), 1e-12) << "k = " << k;
+      EXPECT_LT(std::abs(Delta_n[0].data()(k, 1, 1) + std::conj(Delta[0].data()(nw - 1 - k, 0, 0))), 1e-10) << "k = " << k;
+      EXPECT_EQ(N[0].data()(k, 0, 1), dcomplex(0));
+    }
+    auto const h  = lattice->onsite_energy({{"nambu", 2}}, nambu_holes);
+    double const c = tabulated ? 0.1 : 0.0;
+    EXPECT_NEAR(h[0](0, 0).real(), c, 1e-10);
+    EXPECT_NEAR(h[0](1, 1).real(), -c, 1e-10);
+  }
+}
+
+TEST(Lattice, CallableWithHoles) {
+  auto const mesh  = test_mesh();
+  auto const Sigma = make_nambu(mesh, sigma_nambu);
+  bethe_lattice_t const bethe(D);
+  cmatrix h0(2, 2);
+  h0 = 0;
+  callable_lattice_t const callable([&](g_w_t S, double m) { return bethe.moments(S, m, nambu_holes); }, {h0}, {}, "bethe with holes", nambu_holes);
+  EXPECT_EQ(max_abs_diff(callable.local_gf(Sigma, mu, nambu_holes), bethe.local_gf(Sigma, mu, nambu_holes)), 0.0);
+  EXPECT_EQ(callable.onsite_energy({{"nambu", 2}}, nambu_holes).size(), 1u);
+  expect_invalid_argument([&] { callable.local_gf(Sigma, mu); }, "callable_lattice_t: the holes of block nambu are [], the lattice is made for [1]");
+  expect_invalid_argument([&] { callable.onsite_energy({{"nambu", 2}}); }, "the holes of block nambu are [], the lattice is made for [1]");
+  callable_lattice_t const normal([&](g_w_t S, double m) { return bethe.moments(S, m); }, {h0});
+  expect_invalid_argument([&] { normal.self_consistency(Sigma, mu, nambu_holes); }, "the holes of block nambu are [1], the lattice is made for []");
+}
+
 TEST(Lattice, Errors) {
   auto const mesh = test_mesh();
   expect_invalid_argument([] { bethe_lattice_t(0.0); }, "half-bandwidth must be positive and finite");
@@ -249,4 +360,13 @@ TEST(Lattice, Errors) {
   // A defective Σ (a Jordan block) has no well-conditioned eigenvectors
   auto jordan = make_sigma(mesh, [](double) { return make_matrix({{dcomplex(0, -0.1), 1.0}, {0.0, dcomplex(0, -0.1)}}); });
   expect_invalid_argument([&] { bethe_lattice_t(D).moments(jordan, mu); }, "in block up at ω =");
+
+  auto const nambu = make_nambu(mesh, sigma_nambu);
+  expect_invalid_argument([&] { bethe_lattice_t(D).moments(nambu, mu, {{"up", {0}}}); }, "bethe_lattice_t: holes for block up, not in G");
+  expect_invalid_argument([&] { bethe_lattice_t(D).local_gf(nambu, mu, {{"nambu", {2}}}); }, "hole 2 of block nambu, which has 2 components");
+  expect_invalid_argument([&] { tabulated_lattice_t(semicircle(D)).onsite_energy({{"nambu", 2}}, {{"nambu", {1, 1}}}); },
+                          "tabulated_lattice_t: hole 1 of block nambu given twice");
+  // Pairing with a DOS per component needs one shared DOS
+  tabulated_lattice_t const per_element(std::map<std::string, std::vector<dos_t>>{{"nambu", {semicircle(D), semicircle(D)}}});
+  expect_invalid_argument([&] { per_element.moments(nambu, mu, nambu_holes); }, "off-diagonal elements in block nambu");
 }

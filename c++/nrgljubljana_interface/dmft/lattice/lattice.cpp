@@ -33,10 +33,10 @@ namespace nrgljubljana_interface::dmft {
 
   } // namespace
 
-  g_w_t lattice_t::local_gf(g_w_t const &Sigma, double mu) const { return moments(Sigma, mu).first; }
+  g_w_t lattice_t::local_gf(g_w_t const &Sigma, double mu, holes_t const &holes) const { return moments(Sigma, mu, holes).first; }
 
-  std::pair<g_w_t, g_w_t> lattice_t::self_consistency(g_w_t const &Sigma, double mu) const {
-    auto [G0, G1] = moments(Sigma, mu);
+  std::pair<g_w_t, g_w_t> lattice_t::self_consistency(g_w_t const &Sigma, double mu, holes_t const &holes) const {
+    auto [G0, G1] = moments(Sigma, mu, holes);
     g_w_t Delta   = G1;
     for (long b = 0; b < long(G0.size()); ++b) {
       auto const &g0  = G0[b].data();
@@ -63,19 +63,29 @@ namespace nrgljubljana_interface::dmft {
         throw std::invalid_argument(function + ": the floor of Im Σ must be finite and at least " + number(smallest) + ", got " + number(floor));
     }
 
-    std::vector<g_w_t> lattice_moments(g_w_t const &Sigma, double mu, unsigned max_moment, scalar_moment_t const &scalar, bool shared_orbitals,
-                                       std::string const &function) {
+    std::vector<g_w_t> lattice_moments(g_w_t const &Sigma, double mu, holes_t const &holes, unsigned max_moment, scalar_moment_t const &scalar,
+                                       bool shared_orbitals, double floor, std::string const &function) {
       if (not std::isfinite(mu)) throw std::invalid_argument(function + ": μ must be finite, got " + number(mu));
       check_finite(Sigma, function, "Sigma");
+      auto const tau = hole_signs(Sigma, holes, function);
       std::vector<g_w_t> result(max_moment + 1, Sigma);
       for (auto &G : result)
         for (long b = 0; b < long(G.size()); ++b) G[b].data() = 0;
+
+      // z with |Im z| at least the floor, on the side s of the real axis
+      auto floored = [floor](dcomplex z, double s) { return dcomplex{z.real(), s * std::max(s * z.imag(), floor)}; };
 
       for (long b = 0; b < long(Sigma.size()); ++b) {
         auto const &name = Sigma.block_names()[b];
         auto const &d    = Sigma[b].data();
         auto const &mesh = Sigma[b].mesh().points();
+        auto const &t    = tau[b];
         long const nw = d.extent(0), n = d.extent(1);
+
+        // G0 = H_0 τ₃, G1 = τ₃ H_1 τ₃
+        auto store = [&](unsigned moment, long k, long i, long j, dcomplex h) {
+          result[moment][b].data()(k, i, j) = moment == 0 ? h * double(t[j]) : double(t[i]) * h * double(t[j]);
+        };
 
         double off_diagonal = 0;
         for (long k = 0; k < nw; ++k)
@@ -84,13 +94,12 @@ namespace nrgljubljana_interface::dmft {
               if (i != j) off_diagonal = std::max(off_diagonal, std::abs(d(k, i, j)));
 
         if (off_diagonal == 0) {
-          std::vector<dcomplex> sigma(nw);
+          std::vector<dcomplex> z(nw);
           for (long i = 0; i < n; ++i) {
-            for (long k = 0; k < nw; ++k) sigma[k] = d(k, i, i);
+            for (long k = 0; k < nw; ++k) z[k] = floored(double(t[i]) * (mesh[k] - d(k, i, i)) + mu, t[i]);
             for (unsigned m = 0; m <= max_moment; ++m) {
-              auto const g = scalar(name, i, mesh, sigma, mu, m);
-              auto &out    = result[m][b].data();
-              for (long k = 0; k < nw; ++k) out(k, i, i) = g[k];
+              auto const h = scalar(name, i, z, m);
+              for (long k = 0; k < nw; ++k) store(m, k, i, i, h[k]);
             }
           }
           continue;
@@ -100,11 +109,14 @@ namespace nrgljubljana_interface::dmft {
           throw std::invalid_argument(function + ": Σ has off-diagonal elements in block " + name + " (largest " + number(off_diagonal)
                                       + "), which needs one DOS shared by the orbitals of the block");
 
-        // Σ(ω) = U diag(σ_m) U⁻¹ at each point
+        // Z = τ₃(ω + μτ₃ − Σ) = U diag(z_m) U⁻¹ at each point
         std::vector<std::vector<dcomplex>> branches(n, std::vector<dcomplex>(nw));
         std::vector<cmatrix> U(nw), U_inv(nw);
         for (long k = 0; k < nw; ++k) {
-          auto [lambda, V] = nda::linalg::eig(at(d, k));
+          cmatrix Z(n, n);
+          for (long i = 0; i < n; ++i)
+            for (long j = 0; j < n; ++j) Z(i, j) = (i == j ? double(t[i]) * mesh[k] + mu : 0.0) - double(t[i]) * d(k, i, j);
+          auto [lambda, V] = nda::linalg::eig(Z);
           U[k]             = V;
           if (nda::linalg::det(U[k]) == dcomplex{0})
             throw std::invalid_argument(function + ": Σ is not diagonalizable in block " + name + " at ω = " + number(mesh[k]));
@@ -113,19 +125,25 @@ namespace nrgljubljana_interface::dmft {
           if (not(condition <= max_condition))
             throw std::invalid_argument(function + ": the eigenvectors of Σ are ill-conditioned in block " + name + " at ω = " + number(mesh[k])
                                         + " (condition number " + number(condition) + ")");
-          for (long m = 0; m < n; ++m) branches[m][k] = lambda(m);
+          for (long m = 0; m < n; ++m) {
+            double side = 0;
+            for (long i = 0; i < n; ++i) side += double(t[i]) * std::norm(V(i, m));
+            if (side == 0)
+              throw std::invalid_argument(function + ": an eigenvector of τ₃(ω + μτ₃ − Σ) in block " + name + " at ω = " + number(mesh[k])
+                                          + " has v† τ₃ v = 0, so neither side of the real axis");
+            branches[m][k] = floored(lambda(m), side > 0 ? 1.0 : -1.0);
+          }
         }
         for (unsigned moment = 0; moment <= max_moment; ++moment) {
-          std::vector<std::vector<dcomplex>> g(n);
-          for (long m = 0; m < n; ++m) g[m] = scalar(name, m, mesh, branches[m], mu, moment);
-          auto &out = result[moment][b].data();
+          std::vector<std::vector<dcomplex>> h(n);
+          for (long m = 0; m < n; ++m) h[m] = scalar(name, m, branches[m], moment);
           for (long k = 0; k < nw; ++k) {
             cmatrix diag(n, n);
             diag = 0;
-            for (long m = 0; m < n; ++m) diag(m, m) = g[m][k];
-            cmatrix const G = U[k] * diag * U_inv[k];
+            for (long m = 0; m < n; ++m) diag(m, m) = h[m][k];
+            cmatrix const H = U[k] * diag * U_inv[k];
             for (long i = 0; i < n; ++i)
-              for (long j = 0; j < n; ++j) out(k, i, j) = G(i, j);
+              for (long j = 0; j < n; ++j) store(moment, k, i, j, H(i, j));
           }
         }
       }

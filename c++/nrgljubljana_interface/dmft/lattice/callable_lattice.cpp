@@ -1,6 +1,8 @@
 #include "./callable_lattice.hpp"
 
 #include <cmath>
+#include <iterator>
+#include <set>
 #include <stdexcept>
 
 namespace nrgljubljana_interface::dmft {
@@ -12,10 +14,23 @@ namespace nrgljubljana_interface::dmft {
       detail::check_finite(G, "callable_lattice_t", what);
     }
 
+    std::string indices(std::vector<long> const &v) {
+      std::string s = "[";
+      for (std::size_t i = 0; i < v.size(); ++i) s += (i ? ", " : "") + std::to_string(v[i]);
+      return s + "]";
+    }
+
   } // namespace
 
-  callable_lattice_t::callable_lattice_t(moments_t moments, block_matrices_t onsite_energy, std::optional<local_gf_t> local_gf, std::string description)
-     : moments_(std::move(moments)), onsite_(std::move(onsite_energy)), local_gf_(std::move(local_gf)), description_(std::move(description)) {
+  callable_lattice_t::callable_lattice_t(moments_t moments, block_matrices_t onsite_energy, std::optional<local_gf_t> local_gf, std::string description,
+                                         holes_t holes)
+     : moments_(std::move(moments)),
+       onsite_(std::move(onsite_energy)),
+       local_gf_(std::move(local_gf)),
+       description_(std::move(description)),
+       holes_(std::move(holes)) {
+    for (auto it = holes_.begin(); it != holes_.end();)
+      it = it->second.empty() ? holes_.erase(it) : std::next(it);
     if (not moments_) throw std::invalid_argument("callable_lattice_t: no moments function");
     if (local_gf_ and not *local_gf_) throw std::invalid_argument("callable_lattice_t: an empty local_gf function");
     for (std::size_t b = 0; b < onsite_.size(); ++b) {
@@ -29,21 +44,39 @@ namespace nrgljubljana_interface::dmft {
     }
   }
 
-  std::pair<g_w_t, g_w_t> callable_lattice_t::moments(g_w_t const &Sigma, double mu) const {
+  void callable_lattice_t::check_holes(holes_t const &holes) const {
+    std::set<std::string> names;
+    for (auto const &[name, v] : holes) names.insert(name);
+    for (auto const &[name, v] : holes_) names.insert(name);
+    for (auto const &name : names) {
+      auto const given = holes.contains(name) ? holes.at(name) : std::vector<long>{};
+      auto const made  = holes_.contains(name) ? holes_.at(name) : std::vector<long>{};
+      if (given != made)
+        throw std::invalid_argument("callable_lattice_t: the holes of block " + name + " are " + indices(given) + ", the lattice is made for "
+                                    + indices(made));
+    }
+  }
+
+  std::pair<g_w_t, g_w_t> callable_lattice_t::moments(g_w_t const &Sigma, double mu, holes_t const &holes) const {
+    check_holes(holes);
+    detail::hole_signs(Sigma, holes, "callable_lattice_t");
     auto result = moments_(Sigma, mu);
     check_result(result.first, Sigma, "G0");
     check_result(result.second, Sigma, "G1");
     return result;
   }
 
-  g_w_t callable_lattice_t::local_gf(g_w_t const &Sigma, double mu) const {
-    if (not local_gf_) return moments(Sigma, mu).first;
+  g_w_t callable_lattice_t::local_gf(g_w_t const &Sigma, double mu, holes_t const &holes) const {
+    if (not local_gf_) return moments(Sigma, mu, holes).first;
+    check_holes(holes);
+    detail::hole_signs(Sigma, holes, "callable_lattice_t");
     auto G = (*local_gf_)(Sigma, mu);
     check_result(G, Sigma, "G0");
     return G;
   }
 
-  block_matrices_t callable_lattice_t::onsite_energy(triqs::gfs::gf_struct_t const &structure) const {
+  block_matrices_t callable_lattice_t::onsite_energy(triqs::gfs::gf_struct_t const &structure, holes_t const &holes) const {
+    check_holes(holes);
     if (structure.size() != onsite_.size())
       throw std::invalid_argument("callable_lattice_t: the on-site energy has " + std::to_string(onsite_.size()) + " blocks, the structure "
                                   + std::to_string(structure.size()));

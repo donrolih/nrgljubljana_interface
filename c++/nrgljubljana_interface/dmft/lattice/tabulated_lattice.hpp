@@ -24,7 +24,9 @@ namespace nrgljubljana_interface::dmft {
    *
    * The moments are Hilbert transforms of the Steffen interpolant of the DOS (NRG Ljubljana numerics), at
    * z = ω + μ − Re Σ + i max(−Im Σ, floor). With one DOS for all orbitals a matrix Σ goes through its eigenvectors;
-   * with a DOS per element an off-diagonal Σ is an error. The on-site energy is ∫ ε ρ(ε) dε on the diagonal.
+   * with a DOS per element an off-diagonal Σ is an error. Holes enter through τ₃ (lattice_t); a DOS per element is one
+   * per component, a hole's that of the band whose hole it is. The on-site energy is ∫ ε ρ(ε) dε on the diagonal,
+   * with the sign of τ₃.
    *
    * Each DOS is checked at construction: at least 3 finite points, strictly increasing energies, ρ ≥ 0, and
    * ∫ ρ dε = 1 within 1e-8. It is not rescaled. Errors are std::invalid_argument.
@@ -34,9 +36,9 @@ namespace nrgljubljana_interface::dmft {
     explicit tabulated_lattice_t(dos_t dos, double Sigma_floor = 1e-12);
     explicit tabulated_lattice_t(std::map<std::string, std::vector<dos_t>> per_element, double Sigma_floor = 1e-12);
 
-    std::pair<g_w_t, g_w_t> moments(g_w_t const &Sigma, double mu) const override;
-    g_w_t local_gf(g_w_t const &Sigma, double mu) const override;
-    block_matrices_t onsite_energy(triqs::gfs::gf_struct_t const &structure) const override;
+    std::pair<g_w_t, g_w_t> moments(g_w_t const &Sigma, double mu, holes_t const &holes = {}) const override;
+    g_w_t local_gf(g_w_t const &Sigma, double mu, holes_t const &holes = {}) const override;
+    block_matrices_t onsite_energy(triqs::gfs::gf_struct_t const &structure, holes_t const &holes = {}) const override;
     /// The kind (shared or per element), the number of points and a checksum of each table, and the floor
     [[nodiscard]] std::string description() const override;
 
@@ -53,7 +55,8 @@ namespace nrgljubljana_interface::dmft {
 
     [[nodiscard]] dos_t const &dos(std::string const &block, long orbital) const;
     void check_structure(std::vector<std::string> const &names, std::vector<long> const &sizes, std::string const &function) const;
-    [[nodiscard]] std::vector<g_w_t> transform(g_w_t const &Sigma, double mu, unsigned max_moment, std::string const &function) const;
+    [[nodiscard]] std::vector<g_w_t> transform(g_w_t const &Sigma, double mu, holes_t const &holes, unsigned max_moment,
+                                               std::string const &function) const;
   };
 
   /**

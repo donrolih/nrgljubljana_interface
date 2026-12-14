@@ -100,6 +100,33 @@ class test_dmft_functions(unittest.TestCase):
         with self.assertRaisesRegex(Exception, "no moments here"):
             CallableLattice(failing, [np.zeros((1, 1), dtype=complex)]).self_consistency(self.Sigma, mu)
 
+    def test_nambu_lattice(self):
+        # A Nambu block (d_up, d_dn^+) without pairing: the particle is the normal G, the hole -conj G(-w), Delta = t^2 tau3 G tau3
+        mu = 0.1
+        normal = self.block_gf(lambda w: 0.1 * w - 0.2j)
+        nambu = BlockGf(name_list=['nambu'], block_list=[Gf(mesh=self.mesh, target_shape=[2, 2])])
+        nambu['nambu'].data[:, 0, 0] = normal['imp'].data[:, 0, 0]
+        nambu['nambu'].data[:, 1, 1] = -np.conj(normal['imp'].data[::-1, 0, 0])
+        holes = {'nambu': [1]}
+        G, Delta = BetheLattice(D).self_consistency(normal, mu)
+        N, Delta_n = BetheLattice(D).self_consistency(nambu, mu, holes=holes)
+        np.testing.assert_allclose(N['nambu'].data[:, 0, 0], G['imp'].data[:, 0, 0], atol=1e-12)
+        np.testing.assert_allclose(N['nambu'].data[:, 1, 1], -np.conj(G['imp'].data[::-1, 0, 0]), atol=1e-12)
+        tau3 = np.diag([1.0, -1.0])
+        np.testing.assert_allclose(Delta_n['nambu'].data, D**2 / 4 * tau3 @ N['nambu'].data @ tau3, atol=1e-12)
+        np.testing.assert_allclose(BetheLattice(D).local_gf(nambu, mu, holes=holes)['nambu'].data, N['nambu'].data, atol=0)
+        self.assertEqual(len(BetheLattice(D).onsite_energy([('nambu', 2)], holes=holes)), 1)
+
+        # a callable lattice is made for its holes
+        def moments(Sigma, m):
+            return BetheLattice(D).moments(Sigma, m, holes=holes)
+
+        callable_lattice = CallableLattice(moments, [np.zeros((2, 2), dtype=complex)], holes=holes)
+        np.testing.assert_allclose(callable_lattice.local_gf(nambu, mu, holes=holes)['nambu'].data, N['nambu'].data, atol=0)
+        self.assertEqual(callable_lattice.holes(), holes)
+        with self.assertRaisesRegex(Exception, r"the holes of block nambu are \[\], the lattice is made for \[1\]"):
+            callable_lattice.local_gf(nambu, mu)
+
     # --- causality, self-energy, measurements
 
     def test_causality(self):

@@ -258,24 +258,28 @@ static auto const _c2py_fun_2 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_3 const &self) -> decltype(auto) { return self.half_bandwidth(); }, "self")};
 
 // local_gf
-static auto const _c2py_fun_3 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_3 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.local_gf(Sigma, mu); }, "self",
-   "Sigma", "mu")};
+static auto const _c2py_fun_3 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_3 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.local_gf(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // moments
-static auto const _c2py_fun_4 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_3 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.moments(Sigma, mu); }, "self",
-   "Sigma", "mu")};
+static auto const _c2py_fun_4 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_3 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.moments(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // onsite_energy
 static auto const _c2py_fun_5 = c2py::dispatcher_f_kw_t{
-   c2py::cmethod([](_c2py_cls_3 const &self, const triqs::gfs::gf_struct_t &structure) -> decltype(auto) { return self.onsite_energy(structure); },
-                 "self", "structure")};
+   c2py::cmethod([](_c2py_cls_3 const &self, const triqs::gfs::gf_struct_t &structure,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.onsite_energy(structure, holes); },
+                 "self", "structure", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // self_consistency
-static auto const _c2py_fun_6 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_3 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.self_consistency(Sigma, mu); },
-   "self", "Sigma", "mu")};
+static auto const _c2py_fun_6 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_3 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.self_consistency(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 static const auto _c2py_doc_0 = _c2py_fun_0.doc(R"DOC()DOC");
 static const auto _c2py_doc_1 = _c2py_fun_1.doc(R"DOC(
@@ -289,7 +293,7 @@ static const auto _c2py_doc_4 = _c2py_fun_4.doc(R"DOC(
 (G0, G1)
 )DOC");
 static const auto _c2py_doc_5 = _c2py_fun_5.doc(R"DOC(
-⟨h⟩ per block of the given structure
+⟨h⟩ per block of the given structure (τ₃⟨h⟩ in a block with holes)
 )DOC");
 static const auto _c2py_doc_6 = _c2py_fun_6.doc(R"DOC(
 (G_loc, Δ) with G_loc = G0 and Δ = G1 G0⁻¹, which avoids subtracting two large numbers where G0 is small.
@@ -312,9 +316,9 @@ PyMethodDef c2py::tp_methods<_c2py_cls_3>[] = {
 template <>
 const std::string c2py::tp_doc<_c2py_cls_3> = R"DOC(The Bethe lattice of half-bandwidth D, ρ(ε) = 2 √(D² − ε²) / (π D²), the same for every orbital.
 
-G0(ζ) = 2 / (ζ + √(ζ − D) √(ζ + D)) with principal roots, the physical branch for Im ζ > 0; G1 = (D²/4) G0²; the
-on-site energy is 0. ζ = ω + μ − Re σ + i max(−Im σ, floor), as in the tabulated lattice; a matrix Σ goes through its
-eigenvectors.)DOC"
+H_0(z) = 2 / (z + √(z − D) √(z + D)) with principal roots, the physical branch in either half-plane;
+H_1 = (D²/4) H_0²; the on-site energy is 0. z = ω + μ − Re σ + i max(−Im σ, floor), as in the tabulated lattice; a
+matrix Σ goes through its eigenvectors, and holes through τ₃ (lattice_t), which gives Δ = (D²/4) τ₃ G0 τ₃.)DOC"
    + std::string{"\n\n----------\n\n"} + c2py::tp_ctor_doc<_c2py_cls_3>;
 // --------- class _c2py_cls_4 -----------
 using _c2py_cls_4                                            = nrgljubljana_interface::dmft::dos_t;
@@ -404,27 +408,31 @@ static auto const _c2py_fun_8 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_5 const &self) -> decltype(auto) { return self.description(); }, "self")};
 
 // local_gf
-static auto const _c2py_fun_9 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_5 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.local_gf(Sigma, mu); }, "self",
-   "Sigma", "mu")};
+static auto const _c2py_fun_9 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_5 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.local_gf(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // moments
-static auto const _c2py_fun_10 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_5 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.moments(Sigma, mu); }, "self",
-   "Sigma", "mu")};
+static auto const _c2py_fun_10 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_5 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.moments(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // onsite_energy
 static auto const _c2py_fun_11 = c2py::dispatcher_f_kw_t{
-   c2py::cmethod([](_c2py_cls_5 const &self, const triqs::gfs::gf_struct_t &structure) -> decltype(auto) { return self.onsite_energy(structure); },
-                 "self", "structure")};
+   c2py::cmethod([](_c2py_cls_5 const &self, const triqs::gfs::gf_struct_t &structure,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.onsite_energy(structure, holes); },
+                 "self", "structure", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // read_dos
 static auto const _c2py_fun_12 = c2py::dispatcher_f_kw_t{c2py::cfun([](const std::string &path) { return _c2py_cls_5::read_dos(path); }, "path")};
 
 // self_consistency
-static auto const _c2py_fun_13 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_5 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.self_consistency(Sigma, mu); },
-   "self", "Sigma", "mu")};
+static auto const _c2py_fun_13 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_5 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.self_consistency(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 static const auto _c2py_doc_7  = _c2py_fun_7.doc(R"DOC()DOC");
 static const auto _c2py_doc_8  = _c2py_fun_8.doc(R"DOC(
@@ -437,7 +445,7 @@ static const auto _c2py_doc_10 = _c2py_fun_10.doc(R"DOC(
 (G0, G1)
 )DOC");
 static const auto _c2py_doc_11 = _c2py_fun_11.doc(R"DOC(
-⟨h⟩ per block of the given structure
+⟨h⟩ per block of the given structure (τ₃⟨h⟩ in a block with holes)
 )DOC");
 static const auto _c2py_doc_12 = _c2py_fun_12.doc(R"DOC(
 A DOS from a file of two columns, energy and density; blank lines and lines starting with # are skipped
@@ -465,7 +473,9 @@ const std::string c2py::tp_doc<_c2py_cls_5> = R"DOC(A lattice given by one tabul
 
 The moments are Hilbert transforms of the Steffen interpolant of the DOS (NRG Ljubljana numerics), at
 z = ω + μ − Re Σ + i max(−Im Σ, floor). With one DOS for all orbitals a matrix Σ goes through its eigenvectors;
-with a DOS per element an off-diagonal Σ is an error. The on-site energy is ∫ ε ρ(ε) dε on the diagonal.
+with a DOS per element an off-diagonal Σ is an error. Holes enter through τ₃ (lattice_t); a DOS per element is one
+per component, a hole's that of the band whose hole it is. The on-site energy is ∫ ε ρ(ε) dε on the diagonal,
+with the sign of τ₃.
 
 Each DOS is checked at construction: at least 3 finite points, strictly increasing energies, ρ ≥ 0, and
 ∫ ρ dε = 1 within 1e-8. It is not rescaled. Errors are std::invalid_argument.)DOC"
@@ -476,48 +486,60 @@ template <> constexpr bool c2py::is_wrapped<_c2py_cls_6>     = true;
 template <> inline constexpr auto c2py::tp_name<_c2py_cls_6> = "nrgljubljana_interface.dmft._dmft.CallableLatticeT";
 static const auto _c2py_init_2                               = c2py::dispatcher_c_kw_t{
    c2py::c_constructor<_c2py_cls_6, nrgljubljana_interface::dmft::callable_lattice_t::moments_t, nrgljubljana_interface::dmft::block_matrices_t,
-                                                     std::optional<nrgljubljana_interface::dmft::callable_lattice_t::local_gf_t>, std::string>(
+                                                     std::optional<nrgljubljana_interface::dmft::callable_lattice_t::local_gf_t>, std::string,
+                                                     nrgljubljana_interface::dmft::holes_t>(
       "moments", "onsite_energy", "local_gf"_a = std::optional<nrgljubljana_interface::dmft::callable_lattice_t::local_gf_t>{},
-      "description"_a = "callable")};
+      "description"_a = "callable", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 template <> constexpr initproc c2py::tp_init<_c2py_cls_6>    = c2py::pyfkw_constructor<_c2py_init_2>;
 template <> const std::string c2py::tp_ctor_doc<_c2py_cls_6> = _c2py_init_2.doc(R"DOC()DOC");
 // description
 static auto const _c2py_fun_14 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_6 const &self) -> decltype(auto) { return self.description(); }, "self")};
 
+// holes
+static auto const _c2py_fun_15 =
+   c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_6 const &self) -> decltype(auto) { return self.holes(); }, "self")};
+
 // local_gf
-static auto const _c2py_fun_15 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_6 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.local_gf(Sigma, mu); }, "self",
-   "Sigma", "mu")};
+static auto const _c2py_fun_16 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_6 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.local_gf(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // moments
-static auto const _c2py_fun_16 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_6 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.moments(Sigma, mu); }, "self",
-   "Sigma", "mu")};
+static auto const _c2py_fun_17 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_6 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.moments(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // onsite_energy
-static auto const _c2py_fun_17 = c2py::dispatcher_f_kw_t{
-   c2py::cmethod([](_c2py_cls_6 const &self, const triqs::gfs::gf_struct_t &structure) -> decltype(auto) { return self.onsite_energy(structure); },
-                 "self", "structure")};
+static auto const _c2py_fun_18 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_6 const &self, const triqs::gfs::gf_struct_t &structure,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.onsite_energy(structure, holes); },
+                 "self", "structure", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 // self_consistency
-static auto const _c2py_fun_18 = c2py::dispatcher_f_kw_t{c2py::cmethod(
-   [](_c2py_cls_6 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu) -> decltype(auto) { return self.self_consistency(Sigma, mu); },
-   "self", "Sigma", "mu")};
+static auto const _c2py_fun_19 = c2py::dispatcher_f_kw_t{
+   c2py::cmethod([](_c2py_cls_6 const &self, const nrgljubljana_interface::g_w_t &Sigma, double mu,
+                    const nrgljubljana_interface::dmft::holes_t &holes) -> decltype(auto) { return self.self_consistency(Sigma, mu, holes); },
+                 "self", "Sigma", "mu", "holes"_a = nrgljubljana_interface::dmft::holes_t{})};
 
 static const auto _c2py_doc_14 = _c2py_fun_14.doc(R"DOC(
 The type and the parameters, e.g. to check on resume that the lattice is the same
 )DOC");
 static const auto _c2py_doc_15 = _c2py_fun_15.doc(R"DOC(
-G0 alone; by default the first of moments
+The hole components the functions are written for
 )DOC");
 static const auto _c2py_doc_16 = _c2py_fun_16.doc(R"DOC(
-(G0, G1)
+G0 alone; by default the first of moments
 )DOC");
 static const auto _c2py_doc_17 = _c2py_fun_17.doc(R"DOC(
-⟨h⟩ per block of the given structure
+(G0, G1)
 )DOC");
 static const auto _c2py_doc_18 = _c2py_fun_18.doc(R"DOC(
+⟨h⟩ per block of the given structure (τ₃⟨h⟩ in a block with holes)
+)DOC");
+static const auto _c2py_doc_19 = _c2py_fun_19.doc(R"DOC(
 (G_loc, Δ) with G_loc = G0 and Δ = G1 G0⁻¹, which avoids subtracting two large numbers where G0 is small.
 Throws std::invalid_argument for a singular G0, naming the block and the frequency.
 )DOC");
@@ -526,10 +548,11 @@ Throws std::invalid_argument for a singular G0, naming the block and the frequen
 template <>
 PyMethodDef c2py::tp_methods<_c2py_cls_6>[] = {
    {"description", (PyCFunction)c2py::pyfkw<_c2py_fun_14>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_14.c_str()},
-   {"local_gf", (PyCFunction)c2py::pyfkw<_c2py_fun_15>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_15.c_str()},
-   {"moments", (PyCFunction)c2py::pyfkw<_c2py_fun_16>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_16.c_str()},
-   {"onsite_energy", (PyCFunction)c2py::pyfkw<_c2py_fun_17>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_17.c_str()},
-   {"self_consistency", (PyCFunction)c2py::pyfkw<_c2py_fun_18>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_18.c_str()},
+   {"holes", (PyCFunction)c2py::pyfkw<_c2py_fun_15>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_15.c_str()},
+   {"local_gf", (PyCFunction)c2py::pyfkw<_c2py_fun_16>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_16.c_str()},
+   {"moments", (PyCFunction)c2py::pyfkw<_c2py_fun_17>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_17.c_str()},
+   {"onsite_energy", (PyCFunction)c2py::pyfkw<_c2py_fun_18>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_18.c_str()},
+   {"self_consistency", (PyCFunction)c2py::pyfkw<_c2py_fun_19>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_19.c_str()},
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
@@ -538,7 +561,11 @@ const std::string c2py::tp_doc<_c2py_cls_6> =
    R"DOC(A lattice given by functions: the moments (G0, G1) of Σ and μ, optionally G0 alone, and a fixed on-site energy
 ⟨h⟩ per block. The results must have the block structure and mesh of Σ and be finite; ⟨h⟩ must match the
 structure it is asked for. The description is what resume compares, so it should identify the lattice. Errors
-are std::invalid_argument.)DOC"
+are std::invalid_argument.
+
+holes are the hole components the functions are written for: with holes they compute G0 = H_0 τ₃ and
+G1 = τ₃ H_1 τ₃ themselves (lattice_t), and the on-site energy is τ₃⟨h⟩. A call with other holes is refused, naming
+the block.)DOC"
    + std::string{"\n\n----------\n\n"} + c2py::tp_ctor_doc<_c2py_cls_6>;
 // --------- class _c2py_cls_7 -----------
 using _c2py_cls_7                                            = nrgljubljana_interface::dmft::mix_input_t;
@@ -898,59 +925,59 @@ const std::string c2py::tp_ctor_doc<_c2py_cls_11> = _c2py_init_3.doc(R"DOC(
 Throws std::invalid_argument unless 0 < α ≤ 1
 )DOC");
 // alpha
-static auto const _c2py_fun_19 =
+static auto const _c2py_fun_20 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_11 const &self) -> decltype(auto) { return self.alpha(); }, "self")};
 
 // description
-static auto const _c2py_fun_20 =
+static auto const _c2py_fun_21 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_11 const &self) -> decltype(auto) { return self.description(); }, "self")};
 
 // mix
-static auto const _c2py_fun_21 = c2py::dispatcher_f_kw_t{c2py::cmethod(
+static auto const _c2py_fun_22 = c2py::dispatcher_f_kw_t{c2py::cmethod(
    [](_c2py_cls_11 &self, const nrgljubljana_interface::dmft::mix_input_t &input) -> decltype(auto) { return self.mix(input); }, "self", "input")};
 
 // mix_hybridization
-static auto const _c2py_fun_22 = c2py::dispatcher_f_kw_t{c2py::cmethod(
+static auto const _c2py_fun_23 = c2py::dispatcher_f_kw_t{c2py::cmethod(
    [](_c2py_cls_11 &self, long iteration, const nrgljubljana_interface::g_w_t &Delta, const nrgljubljana_interface::g_w_t &Delta_out,
       const nrgljubljana_interface::dmft::block_matrices_t &onsite_energy, double Gamma_floor, double mu, double filling, std::optional<double> goal)
       -> decltype(auto) { return self.mix_hybridization(iteration, Delta, Delta_out, onsite_energy, Gamma_floor, mu, filling, goal); },
    "self", "iteration", "Delta", "Delta_out", "onsite_energy", "Gamma_floor", "mu"_a = 0, "filling"_a = 0, "goal"_a = std::optional<double>{})};
 
 // moves_mu
-static auto const _c2py_fun_23 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_24 = c2py::dispatcher_f_kw_t{
    c2py::cmethod([](_c2py_cls_11 const &self, long iteration) -> decltype(auto) { return self.moves_mu(iteration); }, "self", "iteration")};
 
 // reset
-static auto const _c2py_fun_24 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_11 &self) -> decltype(auto) { return self.reset(); }, "self")};
+static auto const _c2py_fun_25 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_11 &self) -> decltype(auto) { return self.reset(); }, "self")};
 
-static const auto _c2py_doc_19 = _c2py_fun_19.doc(R"DOC()DOC");
-static const auto _c2py_doc_20 = _c2py_fun_20.doc(R"DOC(
+static const auto _c2py_doc_20 = _c2py_fun_20.doc(R"DOC()DOC");
+static const auto _c2py_doc_21 = _c2py_fun_21.doc(R"DOC(
 The type and the parameters, e.g. to check on resume that the mixer is the same
 )DOC");
-static const auto _c2py_doc_21 = _c2py_fun_21.doc(R"DOC(
+static const auto _c2py_doc_22 = _c2py_fun_22.doc(R"DOC(
 Throws std::invalid_argument if Γ and Γ_out differ in structure or mesh, or are not finite
 )DOC");
-static const auto _c2py_doc_22 = _c2py_fun_22.doc(R"DOC(
+static const auto _c2py_doc_23 = _c2py_fun_23.doc(R"DOC(
 Mix two hybridizations: Γ and Γ_out, the spectral parts of Δ and Δ_out, mixed by mix, and the next Δ from
 hybridization_from_Gamma(Γ_mix, onsite_energy, Gamma_floor). μ, the filling and the goal are those of
 mix_input_t, for a mixer that moves μ. Errors as for mix and hybridization_from_Gamma.
 )DOC");
-static const auto _c2py_doc_23 = _c2py_fun_23.doc(R"DOC(
+static const auto _c2py_doc_24 = _c2py_fun_24.doc(R"DOC(
 Whether the mixer sets μ in this iteration (mix_result_t::mu_next); then the loop takes μ from it
 )DOC");
-static const auto _c2py_doc_24 = _c2py_fun_24.doc(R"DOC(
+static const auto _c2py_doc_25 = _c2py_fun_25.doc(R"DOC(
 Forget the history, for a new run
 )DOC");
 
 // ----- Method table ----
 template <>
 PyMethodDef c2py::tp_methods<_c2py_cls_11>[] = {
-   {"alpha", (PyCFunction)c2py::pyfkw<_c2py_fun_19>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_19.c_str()},
-   {"description", (PyCFunction)c2py::pyfkw<_c2py_fun_20>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_20.c_str()},
-   {"mix", (PyCFunction)c2py::pyfkw<_c2py_fun_21>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_21.c_str()},
-   {"mix_hybridization", (PyCFunction)c2py::pyfkw<_c2py_fun_22>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_22.c_str()},
-   {"moves_mu", (PyCFunction)c2py::pyfkw<_c2py_fun_23>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_23.c_str()},
-   {"reset", (PyCFunction)c2py::pyfkw<_c2py_fun_24>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_24.c_str()},
+   {"alpha", (PyCFunction)c2py::pyfkw<_c2py_fun_20>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_20.c_str()},
+   {"description", (PyCFunction)c2py::pyfkw<_c2py_fun_21>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_21.c_str()},
+   {"mix", (PyCFunction)c2py::pyfkw<_c2py_fun_22>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_22.c_str()},
+   {"mix_hybridization", (PyCFunction)c2py::pyfkw<_c2py_fun_23>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_23.c_str()},
+   {"moves_mu", (PyCFunction)c2py::pyfkw<_c2py_fun_24>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_24.c_str()},
+   {"reset", (PyCFunction)c2py::pyfkw<_c2py_fun_25>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_25.c_str()},
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
@@ -1083,65 +1110,65 @@ static const auto _c2py_init_4 = c2py::dispatcher_c_kw_t{c2py::c_constructor<_c2
 template <> constexpr initproc c2py::tp_init<_c2py_cls_13>    = c2py::pyfkw_constructor<_c2py_init_4>;
 template <> const std::string c2py::tp_ctor_doc<_c2py_cls_13> = _c2py_init_4.doc(R"DOC()DOC");
 // description
-static auto const _c2py_fun_25 =
+static auto const _c2py_fun_26 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_13 const &self) -> decltype(auto) { return self.description(); }, "self")};
 
 // history_size
-static auto const _c2py_fun_26 =
+static auto const _c2py_fun_27 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_13 const &self) -> decltype(auto) { return self.history_size(); }, "self")};
 
 // mix
-static auto const _c2py_fun_27 = c2py::dispatcher_f_kw_t{c2py::cmethod(
+static auto const _c2py_fun_28 = c2py::dispatcher_f_kw_t{c2py::cmethod(
    [](_c2py_cls_13 &self, const nrgljubljana_interface::dmft::mix_input_t &input) -> decltype(auto) { return self.mix(input); }, "self", "input")};
 
 // mix_hybridization
-static auto const _c2py_fun_28 = c2py::dispatcher_f_kw_t{c2py::cmethod(
+static auto const _c2py_fun_29 = c2py::dispatcher_f_kw_t{c2py::cmethod(
    [](_c2py_cls_13 &self, long iteration, const nrgljubljana_interface::g_w_t &Delta, const nrgljubljana_interface::g_w_t &Delta_out,
       const nrgljubljana_interface::dmft::block_matrices_t &onsite_energy, double Gamma_floor, double mu, double filling, std::optional<double> goal)
       -> decltype(auto) { return self.mix_hybridization(iteration, Delta, Delta_out, onsite_energy, Gamma_floor, mu, filling, goal); },
    "self", "iteration", "Delta", "Delta_out", "onsite_energy", "Gamma_floor", "mu"_a = 0, "filling"_a = 0, "goal"_a = std::optional<double>{})};
 
 // moves_mu
-static auto const _c2py_fun_29 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_30 = c2py::dispatcher_f_kw_t{
    c2py::cmethod([](_c2py_cls_13 const &self, long iteration) -> decltype(auto) { return self.moves_mu(iteration); }, "self", "iteration")};
 
 // params
-static auto const _c2py_fun_30 =
+static auto const _c2py_fun_31 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_13 const &self) -> decltype(auto) { return self.params(); }, "self")};
 
 // reset
-static auto const _c2py_fun_31 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_13 &self) -> decltype(auto) { return self.reset(); }, "self")};
+static auto const _c2py_fun_32 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_13 &self) -> decltype(auto) { return self.reset(); }, "self")};
 
-static const auto _c2py_doc_25 = _c2py_fun_25.doc(R"DOC(
+static const auto _c2py_doc_26 = _c2py_fun_26.doc(R"DOC(
 The type and the parameters, e.g. to check on resume that the mixer is the same
 )DOC");
-static const auto _c2py_doc_26 = _c2py_fun_26.doc(R"DOC(
+static const auto _c2py_doc_27 = _c2py_fun_27.doc(R"DOC(
 The number of iterations kept
 )DOC");
-static const auto _c2py_doc_27 = _c2py_fun_27.doc(R"DOC()DOC");
-static const auto _c2py_doc_28 = _c2py_fun_28.doc(R"DOC(
+static const auto _c2py_doc_28 = _c2py_fun_28.doc(R"DOC()DOC");
+static const auto _c2py_doc_29 = _c2py_fun_29.doc(R"DOC(
 Mix two hybridizations: Γ and Γ_out, the spectral parts of Δ and Δ_out, mixed by mix, and the next Δ from
 hybridization_from_Gamma(Γ_mix, onsite_energy, Gamma_floor). μ, the filling and the goal are those of
 mix_input_t, for a mixer that moves μ. Errors as for mix and hybridization_from_Gamma.
 )DOC");
-static const auto _c2py_doc_29 = _c2py_fun_29.doc(R"DOC(
+static const auto _c2py_doc_30 = _c2py_fun_30.doc(R"DOC(
 Whether the mixer sets μ in this iteration (mix_result_t::mu_next); then the loop takes μ from it
 )DOC");
-static const auto _c2py_doc_30 = _c2py_fun_30.doc(R"DOC()DOC");
-static const auto _c2py_doc_31 = _c2py_fun_31.doc(R"DOC(
+static const auto _c2py_doc_31 = _c2py_fun_31.doc(R"DOC()DOC");
+static const auto _c2py_doc_32 = _c2py_fun_32.doc(R"DOC(
 Forget the history, for a new run
 )DOC");
 
 // ----- Method table ----
 template <>
 PyMethodDef c2py::tp_methods<_c2py_cls_13>[] = {
-   {"description", (PyCFunction)c2py::pyfkw<_c2py_fun_25>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_25.c_str()},
-   {"history_size", (PyCFunction)c2py::pyfkw<_c2py_fun_26>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_26.c_str()},
-   {"mix", (PyCFunction)c2py::pyfkw<_c2py_fun_27>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_27.c_str()},
-   {"mix_hybridization", (PyCFunction)c2py::pyfkw<_c2py_fun_28>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_28.c_str()},
-   {"moves_mu", (PyCFunction)c2py::pyfkw<_c2py_fun_29>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_29.c_str()},
-   {"params", (PyCFunction)c2py::pyfkw<_c2py_fun_30>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_30.c_str()},
-   {"reset", (PyCFunction)c2py::pyfkw<_c2py_fun_31>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_31.c_str()},
+   {"description", (PyCFunction)c2py::pyfkw<_c2py_fun_26>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_26.c_str()},
+   {"history_size", (PyCFunction)c2py::pyfkw<_c2py_fun_27>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_27.c_str()},
+   {"mix", (PyCFunction)c2py::pyfkw<_c2py_fun_28>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_28.c_str()},
+   {"mix_hybridization", (PyCFunction)c2py::pyfkw<_c2py_fun_29>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_29.c_str()},
+   {"moves_mu", (PyCFunction)c2py::pyfkw<_c2py_fun_30>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_30.c_str()},
+   {"params", (PyCFunction)c2py::pyfkw<_c2py_fun_31>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_31.c_str()},
+   {"reset", (PyCFunction)c2py::pyfkw<_c2py_fun_32>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_32.c_str()},
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
@@ -1554,35 +1581,35 @@ static const auto _c2py_init_5 = c2py::dispatcher_c_kw_t{c2py::c_constructor<_c2
 template <> constexpr initproc c2py::tp_init<_c2py_cls_18>    = c2py::pyfkw_constructor<_c2py_init_5>;
 template <> const std::string c2py::tp_ctor_doc<_c2py_cls_18> = _c2py_init_5.doc(R"DOC()DOC");
 // adjust
-static auto const _c2py_fun_32 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_33 = c2py::dispatcher_f_kw_t{
    c2py::cmethod(c2py::cast<const nrgljubljana_interface::dmft::mu_control_t &, const nrgljubljana_interface::dmft::mu_input_t &,
                             const nrgljubljana_interface::dmft::lattice_variant_t &>(&nrgljubljana_interface::dmft::adjust),
                  "self", "input", "lattice")};
 
 // filling
-static auto const _c2py_fun_33 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_34 = c2py::dispatcher_f_kw_t{
    c2py::cmethod(c2py::cast<const nrgljubljana_interface::dmft::mu_control_t &, const nrgljubljana_interface::dmft::mu_input_t &,
                             const nrgljubljana_interface::dmft::lattice_variant_t &>(&nrgljubljana_interface::dmft::filling),
                  "self", "input", "lattice")};
 
 // params
-static auto const _c2py_fun_34 =
+static auto const _c2py_fun_35 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_18 const &self) -> decltype(auto) { return self.params(); }, "self")};
 
-static const auto _c2py_doc_32 = _c2py_fun_32.doc(R"DOC(
+static const auto _c2py_doc_33 = _c2py_fun_33.doc(R"DOC(
 μ for the next iteration, with Σ held fixed (see MuControlT)
 )DOC");
-static const auto _c2py_doc_33 = _c2py_fun_33.doc(R"DOC(
+static const auto _c2py_doc_34 = _c2py_fun_34.doc(R"DOC(
 Only the filling at μ, one lattice evaluation (see MuControlT)
 )DOC");
-static const auto _c2py_doc_34 = _c2py_fun_34.doc(R"DOC()DOC");
+static const auto _c2py_doc_35 = _c2py_fun_35.doc(R"DOC()DOC");
 
 // ----- Method table ----
 template <>
 PyMethodDef c2py::tp_methods<_c2py_cls_18>[] = {
-   {"adjust", (PyCFunction)c2py::pyfkw<_c2py_fun_32>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_32.c_str()},
-   {"filling", (PyCFunction)c2py::pyfkw<_c2py_fun_33>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_33.c_str()},
-   {"params", (PyCFunction)c2py::pyfkw<_c2py_fun_34>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_34.c_str()},
+   {"adjust", (PyCFunction)c2py::pyfkw<_c2py_fun_33>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_33.c_str()},
+   {"filling", (PyCFunction)c2py::pyfkw<_c2py_fun_34>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_34.c_str()},
+   {"params", (PyCFunction)c2py::pyfkw<_c2py_fun_35>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_35.c_str()},
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
@@ -1940,37 +1967,37 @@ static const auto _c2py_init_6 =
 template <> constexpr initproc c2py::tp_init<_c2py_cls_22>    = c2py::pyfkw_constructor<_c2py_init_6>;
 template <> const std::string c2py::tp_ctor_doc<_c2py_cls_22> = _c2py_init_6.doc(R"DOC()DOC");
 // decide
-static auto const _c2py_fun_35 = c2py::dispatcher_f_kw_t{c2py::cmethod(
+static auto const _c2py_fun_36 = c2py::dispatcher_f_kw_t{c2py::cmethod(
    [](_c2py_cls_22 &self, const nrgljubljana_interface::dmft::convergence_input_t &input) -> decltype(auto) { return self.decide(input); }, "self",
    "input")};
 
 // history
-static auto const _c2py_fun_36 =
+static auto const _c2py_fun_37 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_22 const &self) -> decltype(auto) { return self.history(); }, "self")};
 
 // params
-static auto const _c2py_fun_37 =
+static auto const _c2py_fun_38 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_22 const &self) -> decltype(auto) { return self.params(); }, "self")};
 
 // reset
-static auto const _c2py_fun_38 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_22 &self) -> decltype(auto) { return self.reset(); }, "self")};
+static auto const _c2py_fun_39 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_22 &self) -> decltype(auto) { return self.reset(); }, "self")};
 
-static const auto _c2py_doc_35 = _c2py_fun_35.doc(R"DOC()DOC");
-static const auto _c2py_doc_36 = _c2py_fun_36.doc(R"DOC(
+static const auto _c2py_doc_36 = _c2py_fun_36.doc(R"DOC()DOC");
+static const auto _c2py_doc_37 = _c2py_fun_37.doc(R"DOC(
 (iteration, distance) of every iteration after the first
 )DOC");
-static const auto _c2py_doc_37 = _c2py_fun_37.doc(R"DOC()DOC");
-static const auto _c2py_doc_38 = _c2py_fun_38.doc(R"DOC(
+static const auto _c2py_doc_38 = _c2py_fun_38.doc(R"DOC()DOC");
+static const auto _c2py_doc_39 = _c2py_fun_39.doc(R"DOC(
 Forget the history, for a new run
 )DOC");
 
 // ----- Method table ----
 template <>
 PyMethodDef c2py::tp_methods<_c2py_cls_22>[] = {
-   {"decide", (PyCFunction)c2py::pyfkw<_c2py_fun_35>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_35.c_str()},
-   {"history", (PyCFunction)c2py::pyfkw<_c2py_fun_36>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_36.c_str()},
-   {"params", (PyCFunction)c2py::pyfkw<_c2py_fun_37>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_37.c_str()},
-   {"reset", (PyCFunction)c2py::pyfkw<_c2py_fun_38>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_38.c_str()},
+   {"decide", (PyCFunction)c2py::pyfkw<_c2py_fun_36>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_36.c_str()},
+   {"history", (PyCFunction)c2py::pyfkw<_c2py_fun_37>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_37.c_str()},
+   {"params", (PyCFunction)c2py::pyfkw<_c2py_fun_38>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_38.c_str()},
+   {"reset", (PyCFunction)c2py::pyfkw<_c2py_fun_39>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_39.c_str()},
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
@@ -2222,19 +2249,19 @@ static const auto _c2py_init_7                                = c2py::dispatcher
 template <> constexpr initproc c2py::tp_init<_c2py_cls_25>    = c2py::pyfkw_constructor<_c2py_init_7>;
 template <> const std::string c2py::tp_ctor_doc<_c2py_cls_25> = _c2py_init_7.doc(R"DOC()DOC");
 // Delta
-static auto const _c2py_fun_39 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_40 = c2py::dispatcher_f_kw_t{
    c2py::cmethod(c2py::cast<const nrgljubljana_interface::dmft::py_dmft_loop &>(&nrgljubljana_interface::dmft::Delta), "self")};
 
 // G_loc
-static auto const _c2py_fun_40 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_41 = c2py::dispatcher_f_kw_t{
    c2py::cmethod(c2py::cast<const nrgljubljana_interface::dmft::py_dmft_loop &>(&nrgljubljana_interface::dmft::G_loc), "self")};
 
 // Sigma
-static auto const _c2py_fun_41 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_42 = c2py::dispatcher_f_kw_t{
    c2py::cmethod(c2py::cast<const nrgljubljana_interface::dmft::py_dmft_loop &>(&nrgljubljana_interface::dmft::Sigma), "self")};
 
 // initialize
-static auto const _c2py_fun_42 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_43 = c2py::dispatcher_f_kw_t{
    c2py::cmethod(
       [](_c2py_cls_25 &self, const nrgljubljana_interface::g_w_t &Sigma0, double mu0) -> decltype(auto) { return self.initialize(Sigma0, mu0); },
       "self", "Sigma0", "mu0"),
@@ -2242,56 +2269,56 @@ static auto const _c2py_fun_42 = c2py::dispatcher_f_kw_t{
                  "Sigma0", "mu0")};
 
 // initialize_from
-static auto const _c2py_fun_43 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_44 = c2py::dispatcher_f_kw_t{
    c2py::cmethod([](_c2py_cls_25 &self, const std::string &run_dir) -> decltype(auto) { return self.initialize_from(run_dir); }, "self", "run_dir")};
 
 // iteration
-static auto const _c2py_fun_44 =
+static auto const _c2py_fun_45 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_25 const &self) -> decltype(auto) { return self.iteration(); }, "self")};
 
 // last_step
-static auto const _c2py_fun_45 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_46 = c2py::dispatcher_f_kw_t{
    c2py::cmethod(c2py::cast<const nrgljubljana_interface::dmft::py_dmft_loop &>(&nrgljubljana_interface::dmft::last_step), "self")};
 
 // mu
-static auto const _c2py_fun_46 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_25 const &self) -> decltype(auto) { return self.mu(); }, "self")};
+static auto const _c2py_fun_47 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_25 const &self) -> decltype(auto) { return self.mu(); }, "self")};
 
 // onsite_energy
-static auto const _c2py_fun_47 =
+static auto const _c2py_fun_48 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_25 const &self) -> decltype(auto) { return self.onsite_energy(); }, "self")};
 
 // params
-static auto const _c2py_fun_48 =
+static auto const _c2py_fun_49 =
    c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_25 const &self) -> decltype(auto) { return self.params(); }, "self")};
 
 // resume
-static auto const _c2py_fun_49 = c2py::dispatcher_f_kw_t{c2py::cmethod(
+static auto const _c2py_fun_50 = c2py::dispatcher_f_kw_t{c2py::cmethod(
    [](_c2py_cls_25 &self, const std::string &run_dir, bool allow_changes) -> decltype(auto) { return self.resume(run_dir, allow_changes); }, "self",
    "run_dir", "allow_changes"_a = false)};
 
 // run
-static auto const _c2py_fun_50 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_51 = c2py::dispatcher_f_kw_t{
    c2py::cmethod([](_c2py_cls_25 &self, long max_steps) -> decltype(auto) { return self.run(max_steps); }, "self", "max_steps"_a = 0)};
 
 // set_callback
-static auto const _c2py_fun_51 = c2py::dispatcher_f_kw_t{c2py::cmethod(
+static auto const _c2py_fun_52 = c2py::dispatcher_f_kw_t{c2py::cmethod(
    c2py::cast<nrgljubljana_interface::dmft::py_dmft_loop &, std::function<c2py::pyref(const nrgljubljana_interface::dmft::step_result_t &)>>(
       &nrgljubljana_interface::dmft::set_callback),
    "self", "callback")};
 
 // step
-static auto const _c2py_fun_52 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_25 &self) -> decltype(auto) { return self.step(); }, "self")};
+static auto const _c2py_fun_53 = c2py::dispatcher_f_kw_t{c2py::cmethod([](_c2py_cls_25 &self) -> decltype(auto) { return self.step(); }, "self")};
 
-static const auto _c2py_doc_39 = _c2py_fun_39.doc(R"DOC(
+static const auto _c2py_doc_40 = _c2py_fun_40.doc(R"DOC(
 Δ of the next step; throws before initialize
 )DOC");
-static const auto _c2py_doc_40 = _c2py_fun_40.doc(R"DOC(
+static const auto _c2py_doc_41 = _c2py_fun_41.doc(R"DOC(
 G_loc of the last step; None before the first
 )DOC");
-static const auto _c2py_doc_41 = _c2py_fun_41.doc(R"DOC(
+static const auto _c2py_doc_42 = _c2py_fun_42.doc(R"DOC(
 Σ of the last step; None before the first
 )DOC");
-static const auto _c2py_doc_42 = _c2py_fun_42.doc(R"DOC(
+static const auto _c2py_doc_43 = _c2py_fun_43.doc(R"DOC(
 [1] Δ from the lattice at Σ0 and μ0, through hybridization_from_Gamma; Σ0 in the structure and mesh of G. The loop
 controls are reset, and a history.h5 in the run directory is removed.
 
@@ -2301,50 +2328,50 @@ controls are reset, and a history.h5 in the run directory is removed.
 
 ------
 )DOC");
-static const auto _c2py_doc_43 = _c2py_fun_43.doc(R"DOC(
+static const auto _c2py_doc_44 = _c2py_fun_44.doc(R"DOC(
 Start a new run from the Δ_mix and μ_next of the checkpoint in run_dir: iteration 0, the loop controls reset
 )DOC");
-static const auto _c2py_doc_44 = _c2py_fun_44.doc(R"DOC()DOC");
-static const auto _c2py_doc_45 = _c2py_fun_45.doc(R"DOC(
+static const auto _c2py_doc_45 = _c2py_fun_45.doc(R"DOC()DOC");
+static const auto _c2py_doc_46 = _c2py_fun_46.doc(R"DOC(
 The result of the last step; None before the first
 )DOC");
-static const auto _c2py_doc_46 = _c2py_fun_46.doc(R"DOC()DOC");
 static const auto _c2py_doc_47 = _c2py_fun_47.doc(R"DOC()DOC");
 static const auto _c2py_doc_48 = _c2py_fun_48.doc(R"DOC()DOC");
-static const auto _c2py_doc_49 = _c2py_fun_49.doc(R"DOC(
+static const auto _c2py_doc_49 = _c2py_fun_49.doc(R"DOC()DOC");
+static const auto _c2py_doc_50 = _c2py_fun_50.doc(R"DOC(
 Continue the run whose checkpoint.h5 is in run_dir: the next step is the iteration after it, with its Δ_mix and
 μ_next, and the states of the mixer and the convergence test restored. The stored parameters must equal the
 current ones (solve parameters, options, floors, μ-control and convergence parameters, the descriptions of the
 mixer and the lattice, the model, the mesh); otherwise std::invalid_argument names each difference, unless
 allow_changes, which continues with the current parameters.
 )DOC");
-static const auto _c2py_doc_50 = _c2py_fun_50.doc(R"DOC(
+static const auto _c2py_doc_51 = _c2py_fun_51.doc(R"DOC(
 Steps until the status is converged or stop, or max_steps (0: no limit) steps were taken; the last status
 )DOC");
-static const auto _c2py_doc_51 = _c2py_fun_51.doc(R"DOC(
+static const auto _c2py_doc_52 = _c2py_fun_52.doc(R"DOC(
 Call the function with the StepResult of each step, after it is committed; what it returns is ignored
 )DOC");
-static const auto _c2py_doc_52 = _c2py_fun_52.doc(R"DOC(
+static const auto _c2py_doc_53 = _c2py_fun_53.doc(R"DOC(
 One iteration; throws std::logic_error before initialize
 )DOC");
 
 // ----- Method table ----
 template <>
 PyMethodDef c2py::tp_methods<_c2py_cls_25>[] = {
-   {"Delta", (PyCFunction)c2py::pyfkw<_c2py_fun_39>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_39.c_str()},
-   {"G_loc", (PyCFunction)c2py::pyfkw<_c2py_fun_40>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_40.c_str()},
-   {"Sigma", (PyCFunction)c2py::pyfkw<_c2py_fun_41>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_41.c_str()},
-   {"initialize", (PyCFunction)c2py::pyfkw<_c2py_fun_42>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_42.c_str()},
-   {"initialize_from", (PyCFunction)c2py::pyfkw<_c2py_fun_43>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_43.c_str()},
-   {"iteration", (PyCFunction)c2py::pyfkw<_c2py_fun_44>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_44.c_str()},
-   {"last_step", (PyCFunction)c2py::pyfkw<_c2py_fun_45>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_45.c_str()},
-   {"mu", (PyCFunction)c2py::pyfkw<_c2py_fun_46>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_46.c_str()},
-   {"onsite_energy", (PyCFunction)c2py::pyfkw<_c2py_fun_47>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_47.c_str()},
-   {"params", (PyCFunction)c2py::pyfkw<_c2py_fun_48>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_48.c_str()},
-   {"resume", (PyCFunction)c2py::pyfkw<_c2py_fun_49>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_49.c_str()},
-   {"run", (PyCFunction)c2py::pyfkw<_c2py_fun_50>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_50.c_str()},
-   {"set_callback", (PyCFunction)c2py::pyfkw<_c2py_fun_51>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_51.c_str()},
-   {"step", (PyCFunction)c2py::pyfkw<_c2py_fun_52>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_52.c_str()},
+   {"Delta", (PyCFunction)c2py::pyfkw<_c2py_fun_40>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_40.c_str()},
+   {"G_loc", (PyCFunction)c2py::pyfkw<_c2py_fun_41>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_41.c_str()},
+   {"Sigma", (PyCFunction)c2py::pyfkw<_c2py_fun_42>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_42.c_str()},
+   {"initialize", (PyCFunction)c2py::pyfkw<_c2py_fun_43>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_43.c_str()},
+   {"initialize_from", (PyCFunction)c2py::pyfkw<_c2py_fun_44>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_44.c_str()},
+   {"iteration", (PyCFunction)c2py::pyfkw<_c2py_fun_45>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_45.c_str()},
+   {"last_step", (PyCFunction)c2py::pyfkw<_c2py_fun_46>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_46.c_str()},
+   {"mu", (PyCFunction)c2py::pyfkw<_c2py_fun_47>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_47.c_str()},
+   {"onsite_energy", (PyCFunction)c2py::pyfkw<_c2py_fun_48>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_48.c_str()},
+   {"params", (PyCFunction)c2py::pyfkw<_c2py_fun_49>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_49.c_str()},
+   {"resume", (PyCFunction)c2py::pyfkw<_c2py_fun_50>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_50.c_str()},
+   {"run", (PyCFunction)c2py::pyfkw<_c2py_fun_51>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_51.c_str()},
+   {"set_callback", (PyCFunction)c2py::pyfkw<_c2py_fun_52>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_52.c_str()},
+   {"step", (PyCFunction)c2py::pyfkw<_c2py_fun_53>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_53.c_str()},
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
@@ -2356,12 +2383,12 @@ const std::string c2py::tp_doc<_c2py_cls_25> =
 // ==================== module functions ====================
 
 // Sigma_FG
-static auto const _c2py_fun_53 = c2py::dispatcher_f_kw_t{c2py::cfun(
+static auto const _c2py_fun_54 = c2py::dispatcher_f_kw_t{c2py::cfun(
    [](const nrgljubljana_interface::g_w_t &G, const nrgljubljana_interface::g_w_t &F_l) { return nrgljubljana_interface::dmft::Sigma_FG(G, F_l); },
    "G", "F_l")};
 
 // Sigma_IFG
-static auto const _c2py_fun_54 = c2py::dispatcher_f_kw_t{c2py::cfun(
+static auto const _c2py_fun_55 = c2py::dispatcher_f_kw_t{c2py::cfun(
    [](const nrgljubljana_interface::g_w_t &G, const nrgljubljana_interface::g_w_t &F_l, const nrgljubljana_interface::g_w_t &F_r,
       const nrgljubljana_interface::g_w_t &I, const nrgljubljana_interface::dmft::block_matrices_t &Sigma_Hartree) {
      return nrgljubljana_interface::dmft::Sigma_IFG(G, F_l, F_r, I, Sigma_Hartree);
@@ -2369,15 +2396,15 @@ static auto const _c2py_fun_54 = c2py::dispatcher_f_kw_t{c2py::cfun(
    "G", "F_l", "F_r", "I", "Sigma_Hartree")};
 
 // causal_projection
-static auto const _c2py_fun_55 = c2py::dispatcher_f_kw_t{c2py::cfun(
+static auto const _c2py_fun_56 = c2py::dispatcher_f_kw_t{c2py::cfun(
    [](const nrgljubljana_interface::g_w_t &F, double floor) { return nrgljubljana_interface::dmft::causal_projection(F, floor); }, "F", "floor")};
 
 // high_frequency_limit
-static auto const _c2py_fun_56 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_57 = c2py::dispatcher_f_kw_t{
    c2py::cfun([](const nrgljubljana_interface::g_w_t &F) { return nrgljubljana_interface::dmft::high_frequency_limit(F); }, "F")};
 
 // hilbert_transform
-static auto const _c2py_fun_57 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_58 = c2py::dispatcher_f_kw_t{
    c2py::cfun([](const nrgljubljana_interface::dmft::dos_t &dos, std::complex<double> z,
                  long moment) { return nrgljubljana_interface::dmft::hilbert_transform(dos, z, moment); },
               "dos", "z", "moment"_a = 0),
@@ -2393,56 +2420,56 @@ static auto const _c2py_fun_57 = c2py::dispatcher_f_kw_t{
       "dos", "z", "moment"_a = 0)};
 
 // hybridization_from_Gamma
-static auto const _c2py_fun_58 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_59 = c2py::dispatcher_f_kw_t{
    c2py::cfun([](const nrgljubljana_interface::g_w_t &Gamma, const nrgljubljana_interface::dmft::block_matrices_t &onsite_energy,
                  double floor) { return nrgljubljana_interface::dmft::hybridization_from_Gamma(Gamma, onsite_energy, floor); },
               "Gamma", "onsite_energy", "floor")};
 
 // impurity_gf
-static auto const _c2py_fun_59 = c2py::dispatcher_f_kw_t{c2py::cfun(
+static auto const _c2py_fun_60 = c2py::dispatcher_f_kw_t{c2py::cfun(
    [](const nrgljubljana_interface::g_w_t &Delta, const nrgljubljana_interface::g_w_t &Sigma,
       const nrgljubljana_interface::dmft::block_matrices_t &h_imp) { return nrgljubljana_interface::dmft::impurity_gf(Delta, Sigma, h_imp); },
    "Delta", "Sigma", "h_imp")};
 
 // occupancy
-static auto const _c2py_fun_60 = c2py::dispatcher_f_kw_t{
+static auto const _c2py_fun_61 = c2py::dispatcher_f_kw_t{
    c2py::cfun([](const nrgljubljana_interface::g_w_t &G, double T, const std::map<std::string, long> &degeneracy,
-                 const std::map<std::string, std::vector<long>> &holes, double epsabs,
+                 const nrgljubljana_interface::dmft::holes_t &holes, double epsabs,
                  double epsrel) { return nrgljubljana_interface::dmft::occupancy(G, T, degeneracy, holes, epsabs, epsrel); },
-              "G", "T", "degeneracy", "holes"_a = std::map<std::string, std::vector<long>>{}, "epsabs"_a = 1e-10, "epsrel"_a = 1e-9)};
+              "G", "T", "degeneracy", "holes"_a = nrgljubljana_interface::dmft::holes_t{}, "epsabs"_a = 1e-10, "epsrel"_a = 1e-9)};
 
 // rebuild_hermitian_part
-static auto const _c2py_fun_61 = c2py::dispatcher_f_kw_t{c2py::cfun(
+static auto const _c2py_fun_62 = c2py::dispatcher_f_kw_t{c2py::cfun(
    [](const nrgljubljana_interface::g_w_t &F, const nrgljubljana_interface::dmft::block_matrices_t &high_frequency_limit) {
      return nrgljubljana_interface::dmft::rebuild_hermitian_part(F, high_frequency_limit);
    },
    "F", "high_frequency_limit")};
 
 // spectral_distance
-static auto const _c2py_fun_62 =
+static auto const _c2py_fun_63 =
    c2py::dispatcher_f_kw_t{c2py::cfun([](const nrgljubljana_interface::g_w_t &a,
                                          const nrgljubljana_interface::g_w_t &b) { return nrgljubljana_interface::dmft::spectral_distance(a, b); },
                                       "a", "b")};
 
 // spectral_part
-static auto const _c2py_fun_63 =
+static auto const _c2py_fun_64 =
    c2py::dispatcher_f_kw_t{c2py::cfun([](const nrgljubljana_interface::g_w_t &F) { return nrgljubljana_interface::dmft::spectral_part(F); }, "F")};
 
 // spectral_weight
-static auto const _c2py_fun_64 =
+static auto const _c2py_fun_65 =
    c2py::dispatcher_f_kw_t{c2py::cfun([](const nrgljubljana_interface::g_w_t &G) { return nrgljubljana_interface::dmft::spectral_weight(G); }, "G")};
 
-static const auto _c2py_doc_53 = _c2py_fun_53.doc(R"DOC(
+static const auto _c2py_doc_54 = _c2py_fun_54.doc(R"DOC(
 The self-energy Σ = F_l G⁻¹, the estimator without I and F_r. Errors as for Sigma_IFG.
 )DOC");
-static const auto _c2py_doc_54 = _c2py_fun_54.doc(R"DOC(
+static const auto _c2py_doc_55 = _c2py_fun_55.doc(R"DOC(
 The self-energy from G, F_l, F_r and I: Σ = Σ_H + I − F_l G⁻¹ F_r, per block and mesh point, with the constant
 Hartree term Σ_H (one matrix per block).
 
 F_l, F_r and I must have the structure and mesh of G. Throws std::invalid_argument for a mismatch, a non-finite
 input, a wrong number or size of Hartree matrices, and a singular G (naming the block and the frequency).
 )DOC");
-static const auto _c2py_doc_55 = _c2py_fun_55.doc(R"DOC(
+static const auto _c2py_doc_56 = _c2py_fun_56.doc(R"DOC(
 Raise the eigenvalues of the spectral part below floor to it, keeping the eigenvectors (S' = S + δS), and
 correct the Hermitian part by the Kramers-Kronig transform of the change: F' = H + KK(−δS) − iS'.
 
@@ -2453,13 +2480,13 @@ projection changes nothing. A block in which nothing is raised is returned uncha
 Throws std::invalid_argument for a floor that is negative or not finite, and for a non-finite F (naming the
 block, the element and the frequency).
 )DOC");
-static const auto _c2py_doc_56 = _c2py_fun_56.doc(R"DOC(
+static const auto _c2py_doc_57 = _c2py_fun_57.doc(R"DOC(
 Estimate of the high-frequency limit F_∞: H − KK(−S) averaged over the two ends of the mesh, symmetrized.
 
 Exact up to the accuracy of KK when ρ vanishes at and beyond the ends of the mesh. Throws std::invalid_argument
 for a non-finite F.
 )DOC");
-static const auto _c2py_doc_57 = _c2py_fun_57.doc(R"DOC(
+static const auto _c2py_doc_58 = _c2py_fun_58.doc(R"DOC(
 [1] The Hilbert transform G_n(z) = ∫ εⁿ ρ(ε) / (z − ε) dε of the Steffen interpolant of a tabulated DOS (NRG
 Ljubljana numerics, as tabulated_lattice_t), for z off the real axis; a real z gives the limit z + i0. The DOS
 needs finite values, strictly increasing energies and ρ ≥ 0, but no normalization.
@@ -2478,7 +2505,7 @@ condition number at most 1e8. Errors are std::invalid_argument.
 
 ------
 )DOC");
-static const auto _c2py_doc_58 = _c2py_fun_58.doc(R"DOC(
+static const auto _c2py_doc_59 = _c2py_fun_59.doc(R"DOC(
 The hybridization from a spectral part Γ, e.g. after mixing: the eigenvalues of Γ below floor raised to it (Γ'),
 then Δ = ⟨h⟩ + KK(−Γ') − iΓ' with the on-site energy ⟨h⟩ (one matrix per block, symmetrized). The same as
 rebuild_hermitian_part(causal_projection(−iΓ, floor).first, ⟨h⟩), without the correction that the rebuild
@@ -2487,14 +2514,14 @@ discards.
 Throws std::invalid_argument for a negative or non-finite floor, a non-finite or non-Hermitian Γ (to 1e-12 of its
 largest element), and on-site energies of the wrong number or size.
 )DOC");
-static const auto _c2py_doc_59 = _c2py_fun_59.doc(R"DOC(
+static const auto _c2py_doc_60 = _c2py_fun_60.doc(R"DOC(
 The impurity Green's function from the impurity Dyson equation, G = (G0⁻¹ − Σ)⁻¹ with G0⁻¹ = ω − h_imp − Δ,
 per block and mesh point, with the constant impurity levels h_imp (one matrix per block).
 
 Σ must have the structure and mesh of Δ. Throws std::invalid_argument for a mismatch, a non-finite input, a
 wrong number or size of h_imp, and a singular ω − h_imp − Δ − Σ (naming the block and the frequency).
 )DOC");
-static const auto _c2py_doc_60 = _c2py_fun_60.doc(R"DOC(
+static const auto _c2py_doc_61 = _c2py_fun_61.doc(R"DOC(
 The occupancy of G at temperature T (T = 0: the step at ω = 0). degeneracy gives the number of equivalent copies
 each block stands for (the degeneracy of the model's blocks), for every block of G and no other; holes the indices
 of the hole components of a block (a Nambu block: the components d↓†), none for a block it does not name.
@@ -2502,37 +2529,37 @@ of the hole components of a block (a Nambu block: the components d↓†), none 
 Throws std::invalid_argument for a non-finite G, a negative or non-finite T, a degeneracy that does not cover
 exactly the blocks of G with positive counts, and holes of a block not in G, outside it or given twice.
 )DOC");
-static const auto _c2py_doc_61 = _c2py_fun_61.doc(R"DOC(
+static const auto _c2py_doc_62 = _c2py_fun_62.doc(R"DOC(
 The Hermitian part rebuilt from the spectral part and the high-frequency limit: F' = F_∞ + KK(−S) − iS.
 
 For a function whose Hermitian part is missing or not trusted, e.g. Δ after mixing Γ. F_∞ has one matrix per
 block of the size of the block, Hermitian to 1e-12 relative; it is symmetrized. Throws std::invalid_argument
 otherwise, and for a non-finite F.
 )DOC");
-static const auto _c2py_doc_62 = _c2py_fun_62.doc(R"DOC(
+static const auto _c2py_doc_63 = _c2py_fun_63.doc(R"DOC(
 The distance between the spectral functions of a and b, which must have the same structure and mesh
 )DOC");
-static const auto _c2py_doc_63 = _c2py_fun_63.doc(R"DOC(
+static const auto _c2py_doc_64 = _c2py_fun_64.doc(R"DOC(
 The spectral part S = (F† − F)/(2i) of each block: Γ for Δ, −Im Σ for a 1x1 Σ, π A for G. Exactly Hermitian.
 )DOC");
-static const auto _c2py_doc_64 = _c2py_fun_64.doc(R"DOC(
+static const auto _c2py_doc_65 = _c2py_fun_65.doc(R"DOC(
 ∫ A_ij(ω) dω per block, Hermitian: 1 on the diagonal for a normalized G, up to the weight beyond the mesh
 )DOC");
 //--------------------- module function table  -----------------------------
 
 static PyMethodDef module_methods[] = {
-   {"Sigma_FG", (PyCFunction)c2py::pyfkw<_c2py_fun_53>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_53.c_str()},
-   {"Sigma_IFG", (PyCFunction)c2py::pyfkw<_c2py_fun_54>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_54.c_str()},
-   {"causal_projection", (PyCFunction)c2py::pyfkw<_c2py_fun_55>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_55.c_str()},
-   {"high_frequency_limit", (PyCFunction)c2py::pyfkw<_c2py_fun_56>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_56.c_str()},
-   {"hilbert_transform", (PyCFunction)c2py::pyfkw<_c2py_fun_57>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_57.c_str()},
-   {"hybridization_from_Gamma", (PyCFunction)c2py::pyfkw<_c2py_fun_58>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_58.c_str()},
-   {"impurity_gf", (PyCFunction)c2py::pyfkw<_c2py_fun_59>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_59.c_str()},
-   {"occupancy", (PyCFunction)c2py::pyfkw<_c2py_fun_60>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_60.c_str()},
-   {"rebuild_hermitian_part", (PyCFunction)c2py::pyfkw<_c2py_fun_61>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_61.c_str()},
-   {"spectral_distance", (PyCFunction)c2py::pyfkw<_c2py_fun_62>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_62.c_str()},
-   {"spectral_part", (PyCFunction)c2py::pyfkw<_c2py_fun_63>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_63.c_str()},
-   {"spectral_weight", (PyCFunction)c2py::pyfkw<_c2py_fun_64>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_64.c_str()},
+   {"Sigma_FG", (PyCFunction)c2py::pyfkw<_c2py_fun_54>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_54.c_str()},
+   {"Sigma_IFG", (PyCFunction)c2py::pyfkw<_c2py_fun_55>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_55.c_str()},
+   {"causal_projection", (PyCFunction)c2py::pyfkw<_c2py_fun_56>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_56.c_str()},
+   {"high_frequency_limit", (PyCFunction)c2py::pyfkw<_c2py_fun_57>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_57.c_str()},
+   {"hilbert_transform", (PyCFunction)c2py::pyfkw<_c2py_fun_58>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_58.c_str()},
+   {"hybridization_from_Gamma", (PyCFunction)c2py::pyfkw<_c2py_fun_59>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_59.c_str()},
+   {"impurity_gf", (PyCFunction)c2py::pyfkw<_c2py_fun_60>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_60.c_str()},
+   {"occupancy", (PyCFunction)c2py::pyfkw<_c2py_fun_61>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_61.c_str()},
+   {"rebuild_hermitian_part", (PyCFunction)c2py::pyfkw<_c2py_fun_62>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_62.c_str()},
+   {"spectral_distance", (PyCFunction)c2py::pyfkw<_c2py_fun_63>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_63.c_str()},
+   {"spectral_part", (PyCFunction)c2py::pyfkw<_c2py_fun_64>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_64.c_str()},
+   {"spectral_weight", (PyCFunction)c2py::pyfkw<_c2py_fun_65>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_65.c_str()},
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 

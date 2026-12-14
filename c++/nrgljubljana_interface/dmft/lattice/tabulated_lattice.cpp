@@ -42,6 +42,8 @@ namespace nrgljubljana_interface::dmft {
 
     double centroid(dos_t const &d) { return nrg::integrate_moment(table(d), 1); }
 
+    std::vector<std::complex<double>> transform_points(dos_t const &dos, std::vector<std::complex<double>> const &z, long moment);
+
     // FNV-1a over the bytes of the energies and densities: a table changed in any value changes it
     std::uint64_t checksum(dos_t const &d) {
       std::uint64_t h = 1469598103934665603ULL;
@@ -110,26 +112,27 @@ namespace nrgljubljana_interface::dmft {
       if (std::find(names.begin(), names.end(), name) == names.end()) throw std::invalid_argument(function + ": a DOS for block " + name + ", not in the structure");
   }
 
-  std::vector<g_w_t> tabulated_lattice_t::transform(g_w_t const &Sigma, double mu, unsigned max_moment, std::string const &function) const {
+  std::vector<g_w_t> tabulated_lattice_t::transform(g_w_t const &Sigma, double mu, holes_t const &holes, unsigned max_moment,
+                                                    std::string const &function) const {
     std::vector<long> sizes;
     for (long b = 0; b < long(Sigma.size()); ++b) sizes.push_back(Sigma[b].data().extent(1));
     check_structure(Sigma.block_names(), sizes, function);
-    auto const floor = floor_;
-    auto scalar = [this, floor](std::string const &block, long orbital, std::vector<double> const &mesh, std::vector<std::complex<double>> const &sigma,
-                                double m, unsigned moment) {
-      return nrg::hilbert_moment(table(dos(block, orbital)), mesh, sigma, m, floor, moment, detail::workers());
+    auto scalar = [this](std::string const &block, long component, std::vector<std::complex<double>> const &z, unsigned moment) {
+      return transform_points(dos(block, component), z, moment);
     };
-    return detail::lattice_moments(Sigma, mu, max_moment, scalar, shared_.has_value(), function);
+    return detail::lattice_moments(Sigma, mu, holes, max_moment, scalar, shared_.has_value(), floor_, function);
   }
 
-  std::pair<g_w_t, g_w_t> tabulated_lattice_t::moments(g_w_t const &Sigma, double mu) const {
-    auto m = transform(Sigma, mu, 1, "tabulated_lattice_t");
+  std::pair<g_w_t, g_w_t> tabulated_lattice_t::moments(g_w_t const &Sigma, double mu, holes_t const &holes) const {
+    auto m = transform(Sigma, mu, holes, 1, "tabulated_lattice_t");
     return {std::move(m[0]), std::move(m[1])};
   }
 
-  g_w_t tabulated_lattice_t::local_gf(g_w_t const &Sigma, double mu) const { return std::move(transform(Sigma, mu, 0, "tabulated_lattice_t")[0]); }
+  g_w_t tabulated_lattice_t::local_gf(g_w_t const &Sigma, double mu, holes_t const &holes) const {
+    return std::move(transform(Sigma, mu, holes, 0, "tabulated_lattice_t")[0]);
+  }
 
-  block_matrices_t tabulated_lattice_t::onsite_energy(triqs::gfs::gf_struct_t const &structure) const {
+  block_matrices_t tabulated_lattice_t::onsite_energy(triqs::gfs::gf_struct_t const &structure, holes_t const &holes) const {
     std::vector<std::string> names;
     std::vector<long> sizes;
     for (auto const &[name, n] : structure) {
@@ -137,11 +140,12 @@ namespace nrgljubljana_interface::dmft {
       sizes.push_back(n);
     }
     check_structure(names, sizes, "tabulated_lattice_t");
+    auto const tau = detail::hole_signs(names, sizes, holes, "tabulated_lattice_t");
     block_matrices_t result;
     for (std::size_t b = 0; b < names.size(); ++b) {
       nda::matrix<std::complex<double>> m(sizes[b], sizes[b]);
       m = 0;
-      for (long i = 0; i < sizes[b]; ++i) m(i, i) = shared_ ? centroid_.at("")[0] : centroid_.at(names[b])[i];
+      for (long i = 0; i < sizes[b]; ++i) m(i, i) = double(tau[b][i]) * (shared_ ? centroid_.at("")[0] : centroid_.at(names[b])[i]);
       result.push_back(std::move(m));
     }
     return result;

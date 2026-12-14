@@ -54,6 +54,31 @@ namespace nrgljubljana_interface::dmft::detail {
     }
   }
 
+  std::vector<std::vector<int>> hole_signs(std::vector<std::string> const &names, std::vector<long> const &sizes, holes_t const &holes,
+                                           std::string const &function) {
+    std::vector<std::vector<int>> signs(names.size());
+    for (std::size_t b = 0; b < names.size(); ++b) signs[b].assign(sizes[b], 1);
+    for (auto const &[name, indices] : holes) {
+      auto const it = std::find(names.begin(), names.end(), name);
+      if (it == names.end()) throw std::invalid_argument(function + ": holes for block " + name + ", not in G");
+      auto &s = signs[it - names.begin()];
+      for (long i : indices) {
+        if (i < 0 or i >= long(s.size()))
+          throw std::invalid_argument(function + ": hole " + std::to_string(i) + " of block " + name + ", which has " + std::to_string(s.size())
+                                      + " components");
+        if (s[i] < 0) throw std::invalid_argument(function + ": hole " + std::to_string(i) + " of block " + name + " given twice");
+        s[i] = -1;
+      }
+    }
+    return signs;
+  }
+
+  std::vector<std::vector<int>> hole_signs(g_w_t const &F, holes_t const &holes, std::string const &function) {
+    std::vector<long> sizes;
+    for (long b = 0; b < long(F.size()); ++b) sizes.push_back(F[b].target_shape()[0]);
+    return hole_signs(F.block_names(), sizes, holes, function);
+  }
+
   void check_block_matrices(g_w_t const &F, block_matrices_t const &matrices, std::string const &function, std::string const &what) {
     auto const prefix = function + ": " + what;
     if (long(matrices.size()) != long(F.size()))
