@@ -2137,6 +2137,7 @@ static int synth_constructor_17(PyObject *self, PyObject *args, PyObject *kwargs
   de("mix_report", self_c.mix_report, true);
   de("convergence", self_c.convergence, true);
   de("expv", self_c.expv, true);
+  de("Gamma_symmetry_deviation", self_c.Gamma_symmetry_deviation, true);
   de("kept_Delta", self_c.kept_Delta, true);
   return de.check();
 }
@@ -2169,7 +2170,9 @@ convergence : {par_8}, default={}
 
 expv : {par_9}, default={}
 
-kept_Delta : {par_10}, default=false
+Gamma_symmetry_deviation : {par_10}, default=0
+
+kept_Delta : {par_11}, default=false
 
 )DOC",
    "par",
@@ -2177,7 +2180,7 @@ kept_Delta : {par_10}, default=false
     c2py::python_typename<nrgljubljana_interface::dmft::causality_report_t>(),
     c2py::python_typename<nrgljubljana_interface::dmft::causality_report_t>(), c2py::python_typename<nrgljubljana_interface::dmft::mu_report_t>(),
     c2py::python_typename<nrgljubljana_interface::dmft::mix_report_t>(), c2py::python_typename<nrgljubljana_interface::dmft::convergence_result_t>(),
-    c2py::python_typename<std::map<std::string, double>>(), c2py::python_typename<bool>()});
+    c2py::python_typename<std::map<std::string, double>>(), c2py::python_typename<double>(), c2py::python_typename<bool>()});
 
 // ----- Method table ----
 template <>
@@ -2198,21 +2201,25 @@ constexpr auto _c2py_doc_member_95 = R"DOC()DOC";
 constexpr auto _c2py_doc_member_96 = R"DOC()DOC";
 constexpr auto _c2py_doc_member_97 = R"DOC()DOC";
 constexpr auto _c2py_doc_member_98 = R"DOC(Expectation values of the solve)DOC";
-constexpr auto _c2py_doc_member_99 = R"DOC(The next Δ could not be prepared after a terminal status; Δ is kept)DOC";
+constexpr auto _c2py_doc_member_99 =
+   R"DOC(How far Γ of the solve departed from the symmetry of the symmetry type before the solver took its symmetric part
+(result_t::Gamma_symmetry_deviation))DOC";
+constexpr auto _c2py_doc_member_100 = R"DOC(The next Δ could not be prepared after a terminal status; Δ is kept)DOC";
 static PyObject *prop_get_dict_17(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_24> *)self)->_c);
   c2py::pydict dic;
-  dic["iteration"]        = self_c.iteration;
-  dic["mu"]               = self_c.mu;
-  dic["mu_next"]          = self_c.mu_next;
-  dic["filling"]          = self_c.filling;
-  dic["Sigma_projection"] = self_c.Sigma_projection;
-  dic["Delta_projection"] = self_c.Delta_projection;
-  dic["mu_report"]        = self_c.mu_report;
-  dic["mix_report"]       = self_c.mix_report;
-  dic["convergence"]      = self_c.convergence;
-  dic["expv"]             = self_c.expv;
-  dic["kept_Delta"]       = self_c.kept_Delta;
+  dic["iteration"]                = self_c.iteration;
+  dic["mu"]                       = self_c.mu;
+  dic["mu_next"]                  = self_c.mu_next;
+  dic["filling"]                  = self_c.filling;
+  dic["Sigma_projection"]         = self_c.Sigma_projection;
+  dic["Delta_projection"]         = self_c.Delta_projection;
+  dic["mu_report"]                = self_c.mu_report;
+  dic["mix_report"]               = self_c.mix_report;
+  dic["convergence"]              = self_c.convergence;
+  dic["expv"]                     = self_c.expv;
+  dic["Gamma_symmetry_deviation"] = self_c.Gamma_symmetry_deviation;
+  dic["kept_Delta"]               = self_c.kept_Delta;
   return dic.new_ref();
 }
 
@@ -2230,7 +2237,8 @@ constinit PyGetSetDef c2py::tp_getset<_c2py_cls_24>[] = {
    c2py::getsetdef_from_member<&_c2py_cls_24::mix_report, _c2py_cls_24>("mix_report", _c2py_doc_member_96),
    c2py::getsetdef_from_member<&_c2py_cls_24::convergence, _c2py_cls_24>("convergence", _c2py_doc_member_97),
    c2py::getsetdef_from_member<&_c2py_cls_24::expv, _c2py_cls_24>("expv", _c2py_doc_member_98),
-   c2py::getsetdef_from_member<&_c2py_cls_24::kept_Delta, _c2py_cls_24>("kept_Delta", _c2py_doc_member_99),
+   c2py::getsetdef_from_member<&_c2py_cls_24::Gamma_symmetry_deviation, _c2py_cls_24>("Gamma_symmetry_deviation", _c2py_doc_member_99),
+   c2py::getsetdef_from_member<&_c2py_cls_24::kept_Delta, _c2py_cls_24>("kept_Delta", _c2py_doc_member_100),
    {"__dict__", (getter)prop_get_dict_17, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 

@@ -63,6 +63,17 @@ namespace {
     return m;
   }
 
+  // The SIAM in SPSU2: one Nambu block (d↑, d↓†)
+  impurity_model_t nambu_model() {
+    impurity_model_t m = siam_model();
+    m.blocks           = models::block_structure("SPSU2", 1);
+    m.correlators.gf   = {{"nambu", 2}};
+    for (auto &[name, entries] : m.correlators.correlators)
+      for (auto &e : entries) e.element = {"nambu", 0, 0};
+    m.correlators.hartree = {{{"nambu", 0, 0}, "SigmaHartree"}};
+    return m;
+  }
+
   refreq_log test_mesh() { return {1e-3, 5.0, 1.05}; }
 
   double const D = 1.0, c = 0.5;
@@ -79,10 +90,12 @@ namespace {
       g_w_t Sigma     = c * Delta;
       result_.processed.emplace("Sigma", std::move(Sigma));
       result_.expv["n_d"] = 0.5;
+      result_.Gamma_symmetry_deviation = 1e-9;
       twist_result_t twist;
       twist.spectra["A_d-A_d"] = nrg::spectrum_bins_t{{-0.5, 0.5}, {0.5, 0.5}, {}, false};
       result_.twists.push_back(std::move(twist));
-      levels.push_back(sp.h_loc.at("imp")(0, 0));
+      levels.push_back(sp.h_loc.begin()->second(0, 0));
+      h_locs.push_back(sp.h_loc.begin()->second);
       return result_;
     }
     [[nodiscard]] impurity_model_t const &model() const override { return model_; }
@@ -90,6 +103,7 @@ namespace {
     [[nodiscard]] mpi::communicator communicator() const override { return comm_; }
 
     std::vector<std::complex<double>> levels;
+    std::vector<nda::matrix<dcomplex>> h_locs;
 
    private:
     impurity_model_t model_;
@@ -169,6 +183,47 @@ TEST(Loop, FixedMu) {
   ASSERT_FALSE(solver.levels.empty());
   for (auto level : solver.levels) EXPECT_EQ(level, -mu0); // on-site energy 0
   EXPECT_EQ(long(solver.levels.size()), loop.iteration());
+}
+
+// Without pairing a Nambu loop is the QS loop: the particle is G_loc of QS, the hole −conj G_loc(−ω); h_loc = −μτ₃
+TEST(Loop, NambuWithoutPairing) {
+  double const mu0 = 0.1;
+  dcomplex const Sigma0(0.2, -1e-3);
+  bethe_lattice_t const lattice(D);
+
+  mock_solver qs_solver(siam_model());
+  linear_mixer qs_mixer(0.5);
+  convergence_t qs_convergence(convergence_params());
+  dmft_loop qs(qs_solver, lattice, qs_mixer, qs_convergence, loop_params());
+  qs.initialize(Sigma0, mu0);
+  EXPECT_EQ(qs.run(), "converged");
+
+  mock_solver solver(nambu_model());
+  linear_mixer mixer(0.5);
+  convergence_t convergence(convergence_params());
+  dmft_loop loop(solver, lattice, mixer, convergence, loop_params());
+  loop.initialize(Sigma0, mu0);
+  auto const mesh = test_mesh();
+  auto const &pts = mesh.points();
+  long const nw   = long(pts.size());
+  EXPECT_EQ((*loop.Sigma())[0].data()(0, 0, 0), Sigma0);
+  EXPECT_EQ((*loop.Sigma())[0].data()(0, 1, 1), -std::conj(Sigma0));
+  EXPECT_EQ(loop.run(), "converged");
+
+  auto const &G = (*qs.G_loc())[0].data();
+  auto const &N = (*loop.G_loc())[0].data();
+  for (long k = 0; k < nw; ++k) {
+    EXPECT_LT(std::abs(N(k, 0, 0) - G(k, 0, 0)), 1e-8) << "k = " << k;
+    EXPECT_LT(std::abs(N(k, 1, 1) + std::conj(G(nw - 1 - k, 0, 0))), 1e-8) << "k = " << k;
+    EXPECT_EQ(N(k, 0, 1), dcomplex(0));
+  }
+  ASSERT_FALSE(solver.h_locs.empty());
+  for (auto const &h : solver.h_locs) {
+    EXPECT_EQ(h(0, 0), dcomplex(-mu0));
+    EXPECT_EQ(h(1, 1), dcomplex(mu0));
+    EXPECT_EQ(h(0, 1), dcomplex(0));
+  }
+  EXPECT_EQ(loop.last_step()->Gamma_symmetry_deviation, 1e-9);
 }
 
 // With a filling goal the converged μ is the root of n_D'(μ) = goal, here found by bisection on the closed form

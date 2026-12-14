@@ -62,6 +62,7 @@ namespace nrgljubljana_interface::dmft {
       h5_write(g, "mix", r.mix_report);
       h5_write(g, "convergence", r.convergence);
       h5::write(g, "expv", r.expv);
+      h5::write(g, "Gamma_symmetry_deviation", r.Gamma_symmetry_deviation);
     }
 
     void read_reports(h5::group g, step_result_t &r) {
@@ -72,6 +73,8 @@ namespace nrgljubljana_interface::dmft {
       h5_read(g, "convergence", r.convergence);
       r.expv.clear();
       h5::read(g, "expv", r.expv);
+      r.Gamma_symmetry_deviation = 0;
+      if (g.has_key("Gamma_symmetry_deviation")) h5::read(g, "Gamma_symmetry_deviation", r.Gamma_symmetry_deviation);
     }
 
     // Run f on rank 0 only; an exception there is raised on every rank, so no rank is left waiting in a collective
@@ -142,9 +145,14 @@ namespace nrgljubljana_interface::dmft {
       throw std::invalid_argument("dmft_loop: the floors must be finite and >= 0");
     if (mixer_.moves_mu(std::numeric_limits<long>::max()) and not mu_control_.params().goal)
       throw std::invalid_argument("dmft_loop: the mixer moves μ, which needs a μ control with a goal");
-    onsite_     = lattice_.onsite_energy(models::gf_struct(m.blocks));
     degeneracy_ = models::degeneracy(m.blocks);
     holes_      = models::holes(m.blocks);
+    tau_.clear();
+    for (auto const &block : m.blocks) {
+      tau_.emplace_back();
+      for (auto const &c : block.components) tau_.back().push_back(c.hole ? -1 : 1);
+    }
+    onsite_     = lattice_.onsite_energy(models::gf_struct(m.blocks), holes_);
     if (not params_.run_dir.empty()) on_rank_0(solver_.communicator(), [&] { std::filesystem::create_directories(params_.run_dir); });
   }
 
@@ -158,7 +166,7 @@ namespace nrgljubljana_interface::dmft {
     auto sp       = params_.solve_params;
     for (long b = 0; b < long(m.blocks.size()); ++b) {
       auto h = onsite_[b];
-      for (long i = 0; i < h.extent(0); ++i) h(i, i) -= mu;
+      for (long i = 0; i < h.extent(0); ++i) h(i, i) -= mu * double(tau_[b][i]);
       sp.h_loc[m.blocks[b].name] = h;
     }
     return sp;
@@ -170,7 +178,7 @@ namespace nrgljubljana_interface::dmft {
       auto &d = S[b].data();
       d       = 0;
       for (long k = 0; k < d.extent(0); ++k)
-        for (long i = 0; i < d.extent(1); ++i) d(k, i, i) = Sigma0;
+        for (long i = 0; i < d.extent(1); ++i) d(k, i, i) = tau_[b][i] < 0 ? -std::conj(Sigma0) : Sigma0;
     }
     initialize(S, mu0);
   }
@@ -180,7 +188,7 @@ namespace nrgljubljana_interface::dmft {
     g_w_t const reference{solver_.mesh(), models::gf_struct(solver_.model().blocks)};
     detail::check_same_structure(Sigma0, reference, "dmft_loop", "Sigma0", "G");
     auto const Sigma         = causal_projection(Sigma0, params_.Sigma_floor).first;
-    auto const [G0, Delta0]  = lattice_.self_consistency(Sigma, mu0);
+    auto const [G0, Delta0]  = lattice_.self_consistency(Sigma, mu0, holes_);
     Delta_             = hybridization_from_Gamma(spectral_part(Delta0), onsite_, params_.Gamma_floor).first;
     mu_                      = mu0;
     iteration_               = 0;
@@ -305,11 +313,12 @@ namespace nrgljubljana_interface::dmft {
     auto const found   = result.processed.find("Sigma");
     if (found == result.processed.end()) throw std::runtime_error("dmft_loop: the solve gave no Σ");
     r.expv                 = result.expv;
+    r.Gamma_symmetry_deviation = result.Gamma_symmetry_deviation;
     auto [Sigma, Sigma_report] = causal_projection(found->second, params_.Sigma_floor);
     r.Sigma_projection     = Sigma_report;
 
     // 4–6: G_loc at μ, μ_next, Δ_out
-    auto const G_loc      = lattice_.local_gf(Sigma, mu_);
+    auto const G_loc      = lattice_.local_gf(Sigma, mu_, holes_);
     bool const mixer_mu   = mixer_.moves_mu(n);
     mu_input_t const mu_input{Sigma, mu_, params_.solve_params.T, degeneracy_, holes_};
     auto adjusted         = mixer_mu ? mu_control_.filling(mu_input, lattice_) : mu_control_.adjust(mu_input, lattice_);
@@ -317,14 +326,15 @@ namespace nrgljubljana_interface::dmft {
     r.mu_report           = adjusted.report;
     r.filling             = adjusted.filling;
     double const mu_out   = mixer_mu ? mu_ : adjusted.mu_next;
-    auto const Delta_out  = lattice_.self_consistency(Sigma, mu_out).second;
+    auto const Delta_out  = lattice_.self_consistency(Sigma, mu_out, holes_).second;
 
     // 7: convergence
     block_matrices_t h_imp;
-    for (auto const &[block, size] : models::gf_struct(solver_.model().blocks)) {
+    for (auto const &t : tau_) {
+      long const size = long(t.size());
       nda::matrix<std::complex<double>> h(size, size);
       h = 0;
-      for (long i = 0; i < size; ++i) h(i, i) = -mu_;
+      for (long i = 0; i < size; ++i) h(i, i) = -mu_ * double(t[i]);
       h_imp.push_back(std::move(h));
     }
     auto const G_imp     = impurity_gf(*Delta_, Sigma, h_imp);
@@ -391,11 +401,13 @@ namespace nrgljubljana_interface::dmft {
     std::ofstream out(path, fresh ? std::ios::trunc : std::ios::app);
     if (not out) throw std::runtime_error("dmft_loop: cannot write " + path.string());
     if (fresh)
-      out << "# iteration mu mu_next filling distance window_max distance_imp_loc mix_residual Sigma_projected Delta_projected mu_status status\n";
+      out << "# iteration mu mu_next filling distance window_max distance_imp_loc mix_residual Sigma_projected Delta_projected mu_status status"
+             " Gamma_symmetry_deviation\n";
     out << std::setprecision(12) << r.iteration << ' ' << r.mu << ' ' << r.mu_next << ' ' << r.filling << ' '
         << (r.convergence.distance ? *r.convergence.distance : std::numeric_limits<double>::quiet_NaN()) << ' ' << r.convergence.window_max << ' '
         << r.convergence.distance_imp_loc << ' ' << r.mix_report.residual_norm << ' ' << r.Sigma_projection.projected_points << ' '
-        << r.Delta_projection.projected_points << ' ' << r.mu_report.status << ' ' << r.convergence.status << '\n';
+        << r.Delta_projection.projected_points << ' ' << r.mu_report.status << ' ' << r.convergence.status << ' ' << r.Gamma_symmetry_deviation
+        << '\n';
   }
 
   void dmft_loop::write_checkpoint(step_result_t const &r, result_t const &result, g_w_t const &Delta_mix, g_w_t const &Sigma, g_w_t const &G_loc,

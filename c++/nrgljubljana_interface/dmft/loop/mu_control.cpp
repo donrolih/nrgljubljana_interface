@@ -44,7 +44,7 @@ namespace nrgljubljana_interface::dmft {
     // One lattice evaluation: the filling at μ and the largest |∫ A_ii dω − 1|; with a goal both are checked
     evaluation_t evaluate_filling(mu_input_t const &input, lattice_t const &lattice, double mu, mu_control_params_t const &p, double states) {
       if (not std::isfinite(mu)) throw std::runtime_error("mu_control_t: a trial μ is not finite");
-      auto const G      = lattice.local_gf(input.Sigma, mu);
+      auto const G      = lattice.local_gf(input.Sigma, mu, input.holes);
       double weight_err = 0;
       for (auto const &m : spectral_weight(G))
         for (long i = 0; i < m.extent(0); ++i) weight_err = std::max(weight_err, std::abs(m(i, i).real() - 1));

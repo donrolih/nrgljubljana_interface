@@ -52,6 +52,9 @@ namespace nrgljubljana_interface::dmft {
     convergence_result_t convergence = {};
     /// Expectation values of the solve
     std::map<std::string, double> expv = {};
+    /// How far Γ of the solve departed from the symmetry of the symmetry type before the solver took its symmetric part
+    /// (result_t::Gamma_symmetry_deviation)
+    double Gamma_symmetry_deviation = 0;
     /// The next Δ could not be prepared after a terminal status; Δ is kept
     bool kept_Delta = false;
 
@@ -64,7 +67,10 @@ namespace nrgljubljana_interface::dmft {
   /**
    * The DMFT loop. One step: h_loc = ⟨h⟩ − μ in every block; the solve with Δ; Σ
    * made causal; G_loc at μ; μ_next from the μ control; (G_loc, Δ_out) at μ_next; the convergence status with
-   * G_imp = impurity_gf(Δ, Σ, −μ); Γ and Γ_out mixed and the next Δ from hybridization_from_Gamma. Rank 0 broadcasts
+   * G_imp = impurity_gf(Δ, Σ, −μ); Γ and Γ_out mixed and the next Δ from hybridization_from_Gamma. In a block with
+   * holes (a Nambu block) μ enters with τ₃: h_loc = ⟨h⟩ − μτ₃ and G_imp = impurity_gf(Δ, Σ, −μτ₃), ⟨h⟩ being the
+   * on-site energy the lattice gives for the holes; the lattice and the filling take the holes of the model's blocks,
+   * and a scalar Σ0 is −conj Σ0 on a hole. Rank 0 broadcasts
    * Δ_mix, μ_next and the status. When the mixer moves μ, the μ control only measures the filling at μ (status
    * "mixer"), Δ_out is taken at μ, and μ_next comes from the mixer.
    *
@@ -131,7 +137,8 @@ namespace nrgljubljana_interface::dmft {
     mu_control_t mu_control_;
     block_matrices_t onsite_;
     std::map<std::string, long> degeneracy_;
-    std::map<std::string, std::vector<long>> holes_;
+    holes_t holes_;
+    std::vector<std::vector<int>> tau_;
     callback_t callback_;
 
     long iteration_ = 0;
