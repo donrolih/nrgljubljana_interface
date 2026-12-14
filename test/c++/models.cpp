@@ -80,6 +80,14 @@ TEST(Models, BlockStructureNambu) {
   }
 }
 
+TEST(Models, Holes) {
+  using holes_t = std::map<std::string, std::vector<long>>;
+  EXPECT_EQ(holes(block_structure("QS", 2)), holes_t{});
+  EXPECT_EQ(holes(block_structure("U1", 2)), holes_t{});
+  EXPECT_EQ(holes(block_structure("SPSU2", 1)), (holes_t{{"nambu", {1}}}));
+  EXPECT_EQ(holes(block_structure("SPU1", 2)), (holes_t{{"nambu", {2, 3}}}));
+}
+
 TEST(Models, ComponentLabels) {
   using labels_t = std::vector<std::tuple<std::string, std::string, std::string>>;
   EXPECT_EQ(component_labels(block_structure("QS", 1), {"d"}), (component_labels_t{{"imp", labels_t{{"d", "both", "particle"}}}}));

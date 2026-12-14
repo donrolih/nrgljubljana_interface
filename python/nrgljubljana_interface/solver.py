@@ -81,8 +81,8 @@ class Solver(SolverCore):
     Thin Python wrapper over the compiled
     :class:`~nrgljubljana_interface.solver_core.SolverCore`. Construct it with the model,
     symmetry type and frequency mesh (the block structure follows from the model and the
-    symmetry type: ``S.gf_struct``, ``S.degeneracy()``, and ``S.components()``, what each row and
-    column of a block is), assign the hybridization function
+    symmetry type: ``S.gf_struct``, ``S.degeneracy()``, ``S.holes()``, and ``S.components()``, what each row
+    and column of a block is), assign the hybridization function
     ``S.Delta_w['imp'] << ...``, then call :meth:`solve` and read the results
     (``S.A_w``, ``S.G_w``, ``S.Sigma_w``, ...).
 
@@ -197,6 +197,39 @@ class Solver(SolverCore):
         """
         b = args[0] if args else BroadeningParamsT(**params_kw)
         return SolverCore.broaden(self, correlator, b)
+
+    def occupancy(self, G=None, T=None):
+        """
+        The occupancy of a Green's function with the blocks of the solver: the matrix N = ∫ f A of each block and the
+        number of particles, each block counted degeneracy() times and a hole component (d↓† of a Nambu block, see
+        holes()) as 1 − N_ii.
+
+        Parameters
+        ----------
+        G : BlockGf, optional
+            A Green's function with the blocks of the solver (G_w, a lattice G_loc, ...); by default G_w of the last
+            solve.
+        T : float, optional
+            The temperature; by default that of the last solve.
+
+        Returns
+        -------
+        OccupancyT, as nrgljubljana_interface.dmft.occupancy.
+        """
+        from .dmft import occupancy
+        if G is None:
+            G = self.G_w
+            if G is None:
+                raise RuntimeError("occupancy: no G given and no solve yet")
+        if T is None:
+            if self.last_solve_params is None:
+                raise RuntimeError("occupancy: no T given and no solve yet")
+            T = self.last_solve_params.T
+        blocks = [(name, size) for name, size in self.gf_struct]
+        given = [(name, G[name].target_shape[0]) for name in G.indices]
+        if given != blocks:
+            raise ValueError(f"occupancy: G has the blocks {given}, the solver {blocks}")
+        return occupancy(G, T, self.degeneracy(), holes=self.holes())
 
     def set_nrg_params(self, *args, **params_kw):
         """

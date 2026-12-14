@@ -141,8 +141,9 @@ PyMethodDef c2py::tp_methods<_c2py_cls_1>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_2 = R"DOC(N_ij = ∫ f(ω) A_ij(ω) dω per block, Hermitian)DOC";
-constexpr auto _c2py_doc_member_3 = R"DOC(The sum over the blocks of degeneracy × Re tr N, e.g. the spin-summed filling)DOC";
+constexpr auto _c2py_doc_member_2 = R"DOC(N_ij = ∫ f(ω) A_ij(ω) dω per block, Hermitian; for a hole component ψ = d↓† the diagonal is 1 − n↓)DOC";
+constexpr auto _c2py_doc_member_3 = R"DOC(The number of particles: the sum over the blocks of degeneracy × (Σ N_ii over the particle components +
+Σ (1 − N_ii) over the hole components), e.g. the spin-summed filling)DOC";
 static PyObject *prop_get_dict_1(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_1> *)self)->_c);
   c2py::pydict dic;
@@ -1300,6 +1301,7 @@ static int synth_constructor_10(PyObject *self, PyObject *args, PyObject *kwargs
   de("mu", self_c.mu, true);
   de("T", self_c.T, true);
   de("degeneracy", self_c.degeneracy, true);
+  de("holes", self_c.holes, true);
   return de.check();
 }
 
@@ -1319,10 +1321,12 @@ T : {par_2}, default=0
 
 degeneracy : {par_3}, default={}
 
+holes : {par_4}, default={}
+
 )DOC",
                       "par",
                       {c2py::python_typename<nrgljubljana_interface::g_w_t>(), c2py::python_typename<double>(), c2py::python_typename<double>(),
-                       c2py::python_typename<std::map<std::string, long>>()});
+                       c2py::python_typename<std::map<std::string, long>>(), c2py::python_typename<std::map<std::string, std::vector<long>>>()});
 
 // ----- Method table ----
 template <>
@@ -1333,8 +1337,9 @@ PyMethodDef c2py::tp_methods<_c2py_cls_15>[] = {
 
 constexpr auto _c2py_doc_member_44 = R"DOC(The self-energy, held fixed)DOC";
 constexpr auto _c2py_doc_member_45 = R"DOC(μ of the solve)DOC";
-constexpr auto _c2py_doc_member_46 = R"DOC(The temperature, and the degeneracy of each block (the model's))DOC";
+constexpr auto _c2py_doc_member_46 = R"DOC(The temperature, the degeneracy of each block and the indices of its hole components (the model's))DOC";
 constexpr auto _c2py_doc_member_47 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_48 = R"DOC()DOC";
 static PyObject *prop_get_dict_10(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_15> *)self)->_c);
   c2py::pydict dic;
@@ -1342,6 +1347,7 @@ static PyObject *prop_get_dict_10(PyObject *self, void *) {
   dic["mu"]         = self_c.mu;
   dic["T"]          = self_c.T;
   dic["degeneracy"] = self_c.degeneracy;
+  dic["holes"]      = self_c.holes;
   return dic.new_ref();
 }
 
@@ -1353,6 +1359,7 @@ constinit PyGetSetDef c2py::tp_getset<_c2py_cls_15>[] = {
    c2py::getsetdef_from_member<&_c2py_cls_15::mu, _c2py_cls_15>("mu", _c2py_doc_member_45),
    c2py::getsetdef_from_member<&_c2py_cls_15::T, _c2py_cls_15>("T", _c2py_doc_member_46),
    c2py::getsetdef_from_member<&_c2py_cls_15::degeneracy, _c2py_cls_15>("degeneracy", _c2py_doc_member_47),
+   c2py::getsetdef_from_member<&_c2py_cls_15::holes, _c2py_cls_15>("holes", _c2py_doc_member_48),
    {"__dict__", (getter)prop_get_dict_10, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -1425,14 +1432,14 @@ PyMethodDef c2py::tp_methods<_c2py_cls_16>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_48 =
+constexpr auto _c2py_doc_member_49 =
    R"DOC("fixed", "within_tolerance", "bracketed" or "limited"; "measured" from filling, "mixer" when the mixer moves μ)DOC";
-constexpr auto _c2py_doc_member_49 = R"DOC(The filling at μ and at μ_next)DOC";
 constexpr auto _c2py_doc_member_50 = R"DOC(The filling at μ and at μ_next)DOC";
-constexpr auto _c2py_doc_member_51 = R"DOC(The largest |∫ A_ii dω − 1| at μ and at μ_next)DOC";
+constexpr auto _c2py_doc_member_51 = R"DOC(The filling at μ and at μ_next)DOC";
 constexpr auto _c2py_doc_member_52 = R"DOC(The largest |∫ A_ii dω − 1| at μ and at μ_next)DOC";
-constexpr auto _c2py_doc_member_53 = R"DOC(The root of n(μ) = goal, when bracketed)DOC";
-constexpr auto _c2py_doc_member_54 = R"DOC(The number of lattice evaluations)DOC";
+constexpr auto _c2py_doc_member_53 = R"DOC(The largest |∫ A_ii dω − 1| at μ and at μ_next)DOC";
+constexpr auto _c2py_doc_member_54 = R"DOC(The root of n(μ) = goal, when bracketed)DOC";
+constexpr auto _c2py_doc_member_55 = R"DOC(The number of lattice evaluations)DOC";
 static PyObject *prop_get_dict_11(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_16> *)self)->_c);
   c2py::pydict dic;
@@ -1450,13 +1457,13 @@ static PyObject *prop_get_dict_11(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_16>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_16::status, _c2py_cls_16>("status", _c2py_doc_member_48),
-   c2py::getsetdef_from_member<&_c2py_cls_16::filling, _c2py_cls_16>("filling", _c2py_doc_member_49),
-   c2py::getsetdef_from_member<&_c2py_cls_16::filling_next, _c2py_cls_16>("filling_next", _c2py_doc_member_50),
-   c2py::getsetdef_from_member<&_c2py_cls_16::weight_error, _c2py_cls_16>("weight_error", _c2py_doc_member_51),
-   c2py::getsetdef_from_member<&_c2py_cls_16::weight_error_next, _c2py_cls_16>("weight_error_next", _c2py_doc_member_52),
-   c2py::getsetdef_from_member<&_c2py_cls_16::mu_root, _c2py_cls_16>("mu_root", _c2py_doc_member_53),
-   c2py::getsetdef_from_member<&_c2py_cls_16::evaluations, _c2py_cls_16>("evaluations", _c2py_doc_member_54),
+   c2py::getsetdef_from_member<&_c2py_cls_16::status, _c2py_cls_16>("status", _c2py_doc_member_49),
+   c2py::getsetdef_from_member<&_c2py_cls_16::filling, _c2py_cls_16>("filling", _c2py_doc_member_50),
+   c2py::getsetdef_from_member<&_c2py_cls_16::filling_next, _c2py_cls_16>("filling_next", _c2py_doc_member_51),
+   c2py::getsetdef_from_member<&_c2py_cls_16::weight_error, _c2py_cls_16>("weight_error", _c2py_doc_member_52),
+   c2py::getsetdef_from_member<&_c2py_cls_16::weight_error_next, _c2py_cls_16>("weight_error_next", _c2py_doc_member_53),
+   c2py::getsetdef_from_member<&_c2py_cls_16::mu_root, _c2py_cls_16>("mu_root", _c2py_doc_member_54),
+   c2py::getsetdef_from_member<&_c2py_cls_16::evaluations, _c2py_cls_16>("evaluations", _c2py_doc_member_55),
    {"__dict__", (getter)prop_get_dict_11, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -1513,9 +1520,9 @@ PyMethodDef c2py::tp_methods<_c2py_cls_17>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_55 = R"DOC()DOC";
-constexpr auto _c2py_doc_member_56 = R"DOC(The filling at μ)DOC";
-constexpr auto _c2py_doc_member_57 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_56 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_57 = R"DOC(The filling at μ)DOC";
+constexpr auto _c2py_doc_member_58 = R"DOC()DOC";
 static PyObject *prop_get_dict_12(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_17> *)self)->_c);
   c2py::pydict dic;
@@ -1529,9 +1536,9 @@ static PyObject *prop_get_dict_12(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_17>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_17::mu_next, _c2py_cls_17>("mu_next", _c2py_doc_member_55),
-   c2py::getsetdef_from_member<&_c2py_cls_17::filling, _c2py_cls_17>("filling", _c2py_doc_member_56),
-   c2py::getsetdef_from_member<&_c2py_cls_17::report, _c2py_cls_17>("report", _c2py_doc_member_57),
+   c2py::getsetdef_from_member<&_c2py_cls_17::mu_next, _c2py_cls_17>("mu_next", _c2py_doc_member_56),
+   c2py::getsetdef_from_member<&_c2py_cls_17::filling, _c2py_cls_17>("filling", _c2py_doc_member_57),
+   c2py::getsetdef_from_member<&_c2py_cls_17::report, _c2py_cls_17>("report", _c2py_doc_member_58),
    {"__dict__", (getter)prop_get_dict_12, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -1660,13 +1667,13 @@ PyMethodDef c2py::tp_methods<_c2py_cls_19>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_58 = R"DOC(Every distance of G_loc between consecutive iterations in the window must be below eps)DOC";
-constexpr auto _c2py_doc_member_59 = R"DOC(The number of consecutive distances in the window)DOC";
-constexpr auto _c2py_doc_member_60 = R"DOC(The first and the last iteration at which the loop may converge; at max_iter it stops)DOC";
+constexpr auto _c2py_doc_member_59 = R"DOC(Every distance of G_loc between consecutive iterations in the window must be below eps)DOC";
+constexpr auto _c2py_doc_member_60 = R"DOC(The number of consecutive distances in the window)DOC";
 constexpr auto _c2py_doc_member_61 = R"DOC(The first and the last iteration at which the loop may converge; at max_iter it stops)DOC";
-constexpr auto _c2py_doc_member_62 = R"DOC(With a goal: the allowed |n(μ) − goal| and |μ_next − μ|)DOC";
+constexpr auto _c2py_doc_member_62 = R"DOC(The first and the last iteration at which the loop may converge; at max_iter it stops)DOC";
 constexpr auto _c2py_doc_member_63 = R"DOC(With a goal: the allowed |n(μ) − goal| and |μ_next − μ|)DOC";
-constexpr auto _c2py_doc_member_64 = R"DOC(When set, the distance between G_imp and G_loc must also be at most this)DOC";
+constexpr auto _c2py_doc_member_64 = R"DOC(With a goal: the allowed |n(μ) − goal| and |μ_next − μ|)DOC";
+constexpr auto _c2py_doc_member_65 = R"DOC(When set, the distance between G_imp and G_loc must also be at most this)DOC";
 static PyObject *prop_get_dict_13(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_19> *)self)->_c);
   c2py::pydict dic;
@@ -1684,13 +1691,13 @@ static PyObject *prop_get_dict_13(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_19>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_19::eps, _c2py_cls_19>("eps", _c2py_doc_member_58),
-   c2py::getsetdef_from_member<&_c2py_cls_19::window, _c2py_cls_19>("window", _c2py_doc_member_59),
-   c2py::getsetdef_from_member<&_c2py_cls_19::min_iter, _c2py_cls_19>("min_iter", _c2py_doc_member_60),
-   c2py::getsetdef_from_member<&_c2py_cls_19::max_iter, _c2py_cls_19>("max_iter", _c2py_doc_member_61),
-   c2py::getsetdef_from_member<&_c2py_cls_19::filling_tol, _c2py_cls_19>("filling_tol", _c2py_doc_member_62),
-   c2py::getsetdef_from_member<&_c2py_cls_19::mu_tol, _c2py_cls_19>("mu_tol", _c2py_doc_member_63),
-   c2py::getsetdef_from_member<&_c2py_cls_19::eps_imp_loc, _c2py_cls_19>("eps_imp_loc", _c2py_doc_member_64),
+   c2py::getsetdef_from_member<&_c2py_cls_19::eps, _c2py_cls_19>("eps", _c2py_doc_member_59),
+   c2py::getsetdef_from_member<&_c2py_cls_19::window, _c2py_cls_19>("window", _c2py_doc_member_60),
+   c2py::getsetdef_from_member<&_c2py_cls_19::min_iter, _c2py_cls_19>("min_iter", _c2py_doc_member_61),
+   c2py::getsetdef_from_member<&_c2py_cls_19::max_iter, _c2py_cls_19>("max_iter", _c2py_doc_member_62),
+   c2py::getsetdef_from_member<&_c2py_cls_19::filling_tol, _c2py_cls_19>("filling_tol", _c2py_doc_member_63),
+   c2py::getsetdef_from_member<&_c2py_cls_19::mu_tol, _c2py_cls_19>("mu_tol", _c2py_doc_member_64),
+   c2py::getsetdef_from_member<&_c2py_cls_19::eps_imp_loc, _c2py_cls_19>("eps_imp_loc", _c2py_doc_member_65),
    {"__dict__", (getter)prop_get_dict_13, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -1763,13 +1770,13 @@ PyMethodDef c2py::tp_methods<_c2py_cls_20>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_65 = R"DOC(The iteration, from 1; consecutive)DOC";
-constexpr auto _c2py_doc_member_66 = R"DOC(G_loc at μ, and that of the previous iteration (unset in the first))DOC";
-constexpr auto _c2py_doc_member_67 = R"DOC()DOC";
-constexpr auto _c2py_doc_member_68 = R"DOC(The impurity Green's function)DOC";
-constexpr auto _c2py_doc_member_69 = R"DOC(The filling at μ; the goal when μ is controlled; μ_next − μ)DOC";
-constexpr auto _c2py_doc_member_70 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_66 = R"DOC(The iteration, from 1; consecutive)DOC";
+constexpr auto _c2py_doc_member_67 = R"DOC(G_loc at μ, and that of the previous iteration (unset in the first))DOC";
+constexpr auto _c2py_doc_member_68 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_69 = R"DOC(The impurity Green's function)DOC";
+constexpr auto _c2py_doc_member_70 = R"DOC(The filling at μ; the goal when μ is controlled; μ_next − μ)DOC";
 constexpr auto _c2py_doc_member_71 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_72 = R"DOC()DOC";
 static PyObject *prop_get_dict_14(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_20> *)self)->_c);
   c2py::pydict dic;
@@ -1787,13 +1794,13 @@ static PyObject *prop_get_dict_14(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_20>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_20::iteration, _c2py_cls_20>("iteration", _c2py_doc_member_65),
-   c2py::getsetdef_from_member<&_c2py_cls_20::G_loc, _c2py_cls_20>("G_loc", _c2py_doc_member_66),
-   c2py::getsetdef_from_member<&_c2py_cls_20::G_loc_previous, _c2py_cls_20>("G_loc_previous", _c2py_doc_member_67),
-   c2py::getsetdef_from_member<&_c2py_cls_20::G_imp, _c2py_cls_20>("G_imp", _c2py_doc_member_68),
-   c2py::getsetdef_from_member<&_c2py_cls_20::filling, _c2py_cls_20>("filling", _c2py_doc_member_69),
-   c2py::getsetdef_from_member<&_c2py_cls_20::goal, _c2py_cls_20>("goal", _c2py_doc_member_70),
-   c2py::getsetdef_from_member<&_c2py_cls_20::mu_step, _c2py_cls_20>("mu_step", _c2py_doc_member_71),
+   c2py::getsetdef_from_member<&_c2py_cls_20::iteration, _c2py_cls_20>("iteration", _c2py_doc_member_66),
+   c2py::getsetdef_from_member<&_c2py_cls_20::G_loc, _c2py_cls_20>("G_loc", _c2py_doc_member_67),
+   c2py::getsetdef_from_member<&_c2py_cls_20::G_loc_previous, _c2py_cls_20>("G_loc_previous", _c2py_doc_member_68),
+   c2py::getsetdef_from_member<&_c2py_cls_20::G_imp, _c2py_cls_20>("G_imp", _c2py_doc_member_69),
+   c2py::getsetdef_from_member<&_c2py_cls_20::filling, _c2py_cls_20>("filling", _c2py_doc_member_70),
+   c2py::getsetdef_from_member<&_c2py_cls_20::goal, _c2py_cls_20>("goal", _c2py_doc_member_71),
+   c2py::getsetdef_from_member<&_c2py_cls_20::mu_step, _c2py_cls_20>("mu_step", _c2py_doc_member_72),
    {"__dict__", (getter)prop_get_dict_14, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -1877,16 +1884,16 @@ PyMethodDef c2py::tp_methods<_c2py_cls_21>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_72 = R"DOC("continue", "converged" or "stop")DOC";
-constexpr auto _c2py_doc_member_73 = R"DOC(The largest spectral distance of G_loc to the previous iteration (unset in the first))DOC";
-constexpr auto _c2py_doc_member_74 = R"DOC(The largest distance in the window, and the number of distances in it)DOC";
-constexpr auto _c2py_doc_member_75 = R"DOC()DOC";
-constexpr auto _c2py_doc_member_76 = R"DOC(The largest spectral distance between G_imp and G_loc)DOC";
-constexpr auto _c2py_doc_member_77 = R"DOC(Which criteria hold (an inactive criterion holds))DOC";
+constexpr auto _c2py_doc_member_73 = R"DOC("continue", "converged" or "stop")DOC";
+constexpr auto _c2py_doc_member_74 = R"DOC(The largest spectral distance of G_loc to the previous iteration (unset in the first))DOC";
+constexpr auto _c2py_doc_member_75 = R"DOC(The largest distance in the window, and the number of distances in it)DOC";
+constexpr auto _c2py_doc_member_76 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_77 = R"DOC(The largest spectral distance between G_imp and G_loc)DOC";
 constexpr auto _c2py_doc_member_78 = R"DOC(Which criteria hold (an inactive criterion holds))DOC";
 constexpr auto _c2py_doc_member_79 = R"DOC(Which criteria hold (an inactive criterion holds))DOC";
 constexpr auto _c2py_doc_member_80 = R"DOC(Which criteria hold (an inactive criterion holds))DOC";
 constexpr auto _c2py_doc_member_81 = R"DOC(Which criteria hold (an inactive criterion holds))DOC";
+constexpr auto _c2py_doc_member_82 = R"DOC(Which criteria hold (an inactive criterion holds))DOC";
 static PyObject *prop_get_dict_15(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_21> *)self)->_c);
   c2py::pydict dic;
@@ -1907,16 +1914,16 @@ static PyObject *prop_get_dict_15(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_21>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_21::status, _c2py_cls_21>("status", _c2py_doc_member_72),
-   c2py::getsetdef_from_member<&_c2py_cls_21::distance, _c2py_cls_21>("distance", _c2py_doc_member_73),
-   c2py::getsetdef_from_member<&_c2py_cls_21::window_max, _c2py_cls_21>("window_max", _c2py_doc_member_74),
-   c2py::getsetdef_from_member<&_c2py_cls_21::window_samples, _c2py_cls_21>("window_samples", _c2py_doc_member_75),
-   c2py::getsetdef_from_member<&_c2py_cls_21::distance_imp_loc, _c2py_cls_21>("distance_imp_loc", _c2py_doc_member_76),
-   c2py::getsetdef_from_member<&_c2py_cls_21::window_ok, _c2py_cls_21>("window_ok", _c2py_doc_member_77),
-   c2py::getsetdef_from_member<&_c2py_cls_21::iterations_ok, _c2py_cls_21>("iterations_ok", _c2py_doc_member_78),
-   c2py::getsetdef_from_member<&_c2py_cls_21::filling_ok, _c2py_cls_21>("filling_ok", _c2py_doc_member_79),
-   c2py::getsetdef_from_member<&_c2py_cls_21::mu_ok, _c2py_cls_21>("mu_ok", _c2py_doc_member_80),
-   c2py::getsetdef_from_member<&_c2py_cls_21::imp_loc_ok, _c2py_cls_21>("imp_loc_ok", _c2py_doc_member_81),
+   c2py::getsetdef_from_member<&_c2py_cls_21::status, _c2py_cls_21>("status", _c2py_doc_member_73),
+   c2py::getsetdef_from_member<&_c2py_cls_21::distance, _c2py_cls_21>("distance", _c2py_doc_member_74),
+   c2py::getsetdef_from_member<&_c2py_cls_21::window_max, _c2py_cls_21>("window_max", _c2py_doc_member_75),
+   c2py::getsetdef_from_member<&_c2py_cls_21::window_samples, _c2py_cls_21>("window_samples", _c2py_doc_member_76),
+   c2py::getsetdef_from_member<&_c2py_cls_21::distance_imp_loc, _c2py_cls_21>("distance_imp_loc", _c2py_doc_member_77),
+   c2py::getsetdef_from_member<&_c2py_cls_21::window_ok, _c2py_cls_21>("window_ok", _c2py_doc_member_78),
+   c2py::getsetdef_from_member<&_c2py_cls_21::iterations_ok, _c2py_cls_21>("iterations_ok", _c2py_doc_member_79),
+   c2py::getsetdef_from_member<&_c2py_cls_21::filling_ok, _c2py_cls_21>("filling_ok", _c2py_doc_member_80),
+   c2py::getsetdef_from_member<&_c2py_cls_21::mu_ok, _c2py_cls_21>("mu_ok", _c2py_doc_member_81),
+   c2py::getsetdef_from_member<&_c2py_cls_21::imp_loc_ok, _c2py_cls_21>("imp_loc_ok", _c2py_doc_member_82),
    {"__dict__", (getter)prop_get_dict_15, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -2039,12 +2046,12 @@ PyMethodDef c2py::tp_methods<_c2py_cls_23>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_82 = R"DOC(Solve parameters (T, Λ, Nz, the model parameters); without h_loc, which the loop sets)DOC";
-constexpr auto _c2py_doc_member_83 = R"DOC(What each solve computes; must give G, F_l, F_r and I broadened, for the full set of z)DOC";
-constexpr auto _c2py_doc_member_84 = R"DOC(Floors of the spectral parts of Δ and Σ)DOC";
+constexpr auto _c2py_doc_member_83 = R"DOC(Solve parameters (T, Λ, Nz, the model parameters); without h_loc, which the loop sets)DOC";
+constexpr auto _c2py_doc_member_84 = R"DOC(What each solve computes; must give G, F_l, F_r and I broadened, for the full set of z)DOC";
 constexpr auto _c2py_doc_member_85 = R"DOC(Floors of the spectral parts of Δ and Σ)DOC";
-constexpr auto _c2py_doc_member_86 = R"DOC(Directory of the files of the run (rank 0): checkpoint.h5, history.h5, stats.dat; empty: no files)DOC";
-constexpr auto _c2py_doc_member_87 = R"DOC(Append each iteration to history.h5)DOC";
+constexpr auto _c2py_doc_member_86 = R"DOC(Floors of the spectral parts of Δ and Σ)DOC";
+constexpr auto _c2py_doc_member_87 = R"DOC(Directory of the files of the run (rank 0): checkpoint.h5, history.h5, stats.dat; empty: no files)DOC";
+constexpr auto _c2py_doc_member_88 = R"DOC(Append each iteration to history.h5)DOC";
 static PyObject *prop_get_dict_16(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_23> *)self)->_c);
   c2py::pydict dic;
@@ -2061,12 +2068,12 @@ static PyObject *prop_get_dict_16(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_23>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_23::solve_params, _c2py_cls_23>("solve_params", _c2py_doc_member_82),
-   c2py::getsetdef_from_member<&_c2py_cls_23::options, _c2py_cls_23>("options", _c2py_doc_member_83),
-   c2py::getsetdef_from_member<&_c2py_cls_23::Gamma_floor, _c2py_cls_23>("Gamma_floor", _c2py_doc_member_84),
-   c2py::getsetdef_from_member<&_c2py_cls_23::Sigma_floor, _c2py_cls_23>("Sigma_floor", _c2py_doc_member_85),
-   c2py::getsetdef_from_member<&_c2py_cls_23::run_dir, _c2py_cls_23>("run_dir", _c2py_doc_member_86),
-   c2py::getsetdef_from_member<&_c2py_cls_23::keep_history, _c2py_cls_23>("keep_history", _c2py_doc_member_87),
+   c2py::getsetdef_from_member<&_c2py_cls_23::solve_params, _c2py_cls_23>("solve_params", _c2py_doc_member_83),
+   c2py::getsetdef_from_member<&_c2py_cls_23::options, _c2py_cls_23>("options", _c2py_doc_member_84),
+   c2py::getsetdef_from_member<&_c2py_cls_23::Gamma_floor, _c2py_cls_23>("Gamma_floor", _c2py_doc_member_85),
+   c2py::getsetdef_from_member<&_c2py_cls_23::Sigma_floor, _c2py_cls_23>("Sigma_floor", _c2py_doc_member_86),
+   c2py::getsetdef_from_member<&_c2py_cls_23::run_dir, _c2py_cls_23>("run_dir", _c2py_doc_member_87),
+   c2py::getsetdef_from_member<&_c2py_cls_23::keep_history, _c2py_cls_23>("keep_history", _c2py_doc_member_88),
    {"__dict__", (getter)prop_get_dict_16, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -2154,17 +2161,17 @@ PyMethodDef c2py::tp_methods<_c2py_cls_24>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_88 = R"DOC()DOC";
-constexpr auto _c2py_doc_member_89 = R"DOC(μ of the solve, μ for the next iteration, and the filling at μ)DOC";
+constexpr auto _c2py_doc_member_89 = R"DOC()DOC";
 constexpr auto _c2py_doc_member_90 = R"DOC(μ of the solve, μ for the next iteration, and the filling at μ)DOC";
 constexpr auto _c2py_doc_member_91 = R"DOC(μ of the solve, μ for the next iteration, and the filling at μ)DOC";
-constexpr auto _c2py_doc_member_92 = R"DOC(The causal projections of Σ and of the next Δ)DOC";
-constexpr auto _c2py_doc_member_93 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_92 = R"DOC(μ of the solve, μ for the next iteration, and the filling at μ)DOC";
+constexpr auto _c2py_doc_member_93 = R"DOC(The causal projections of Σ and of the next Δ)DOC";
 constexpr auto _c2py_doc_member_94 = R"DOC()DOC";
 constexpr auto _c2py_doc_member_95 = R"DOC()DOC";
 constexpr auto _c2py_doc_member_96 = R"DOC()DOC";
-constexpr auto _c2py_doc_member_97 = R"DOC(Expectation values of the solve)DOC";
-constexpr auto _c2py_doc_member_98 = R"DOC(The next Δ could not be prepared after a terminal status; Δ is kept)DOC";
+constexpr auto _c2py_doc_member_97 = R"DOC()DOC";
+constexpr auto _c2py_doc_member_98 = R"DOC(Expectation values of the solve)DOC";
+constexpr auto _c2py_doc_member_99 = R"DOC(The next Δ could not be prepared after a terminal status; Δ is kept)DOC";
 static PyObject *prop_get_dict_17(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_24> *)self)->_c);
   c2py::pydict dic;
@@ -2186,17 +2193,17 @@ static PyObject *prop_get_dict_17(PyObject *self, void *) {
 
 template <>
 constinit PyGetSetDef c2py::tp_getset<_c2py_cls_24>[] = {
-   c2py::getsetdef_from_member<&_c2py_cls_24::iteration, _c2py_cls_24>("iteration", _c2py_doc_member_88),
-   c2py::getsetdef_from_member<&_c2py_cls_24::mu, _c2py_cls_24>("mu", _c2py_doc_member_89),
-   c2py::getsetdef_from_member<&_c2py_cls_24::mu_next, _c2py_cls_24>("mu_next", _c2py_doc_member_90),
-   c2py::getsetdef_from_member<&_c2py_cls_24::filling, _c2py_cls_24>("filling", _c2py_doc_member_91),
-   c2py::getsetdef_from_member<&_c2py_cls_24::Sigma_projection, _c2py_cls_24>("Sigma_projection", _c2py_doc_member_92),
-   c2py::getsetdef_from_member<&_c2py_cls_24::Delta_projection, _c2py_cls_24>("Delta_projection", _c2py_doc_member_93),
-   c2py::getsetdef_from_member<&_c2py_cls_24::mu_report, _c2py_cls_24>("mu_report", _c2py_doc_member_94),
-   c2py::getsetdef_from_member<&_c2py_cls_24::mix_report, _c2py_cls_24>("mix_report", _c2py_doc_member_95),
-   c2py::getsetdef_from_member<&_c2py_cls_24::convergence, _c2py_cls_24>("convergence", _c2py_doc_member_96),
-   c2py::getsetdef_from_member<&_c2py_cls_24::expv, _c2py_cls_24>("expv", _c2py_doc_member_97),
-   c2py::getsetdef_from_member<&_c2py_cls_24::kept_Delta, _c2py_cls_24>("kept_Delta", _c2py_doc_member_98),
+   c2py::getsetdef_from_member<&_c2py_cls_24::iteration, _c2py_cls_24>("iteration", _c2py_doc_member_89),
+   c2py::getsetdef_from_member<&_c2py_cls_24::mu, _c2py_cls_24>("mu", _c2py_doc_member_90),
+   c2py::getsetdef_from_member<&_c2py_cls_24::mu_next, _c2py_cls_24>("mu_next", _c2py_doc_member_91),
+   c2py::getsetdef_from_member<&_c2py_cls_24::filling, _c2py_cls_24>("filling", _c2py_doc_member_92),
+   c2py::getsetdef_from_member<&_c2py_cls_24::Sigma_projection, _c2py_cls_24>("Sigma_projection", _c2py_doc_member_93),
+   c2py::getsetdef_from_member<&_c2py_cls_24::Delta_projection, _c2py_cls_24>("Delta_projection", _c2py_doc_member_94),
+   c2py::getsetdef_from_member<&_c2py_cls_24::mu_report, _c2py_cls_24>("mu_report", _c2py_doc_member_95),
+   c2py::getsetdef_from_member<&_c2py_cls_24::mix_report, _c2py_cls_24>("mix_report", _c2py_doc_member_96),
+   c2py::getsetdef_from_member<&_c2py_cls_24::convergence, _c2py_cls_24>("convergence", _c2py_doc_member_97),
+   c2py::getsetdef_from_member<&_c2py_cls_24::expv, _c2py_cls_24>("expv", _c2py_doc_member_98),
+   c2py::getsetdef_from_member<&_c2py_cls_24::kept_Delta, _c2py_cls_24>("kept_Delta", _c2py_doc_member_99),
    {"__dict__", (getter)prop_get_dict_17, nullptr, "", nullptr},
    {nullptr, nullptr, nullptr, nullptr, nullptr}};
 
@@ -2399,9 +2406,10 @@ static auto const _c2py_fun_59 = c2py::dispatcher_f_kw_t{c2py::cfun(
 
 // occupancy
 static auto const _c2py_fun_60 = c2py::dispatcher_f_kw_t{
-   c2py::cfun([](const nrgljubljana_interface::g_w_t &G, double T, const std::map<std::string, long> &degeneracy, double epsabs,
-                 double epsrel) { return nrgljubljana_interface::dmft::occupancy(G, T, degeneracy, epsabs, epsrel); },
-              "G", "T", "degeneracy", "epsabs"_a = 1e-10, "epsrel"_a = 1e-9)};
+   c2py::cfun([](const nrgljubljana_interface::g_w_t &G, double T, const std::map<std::string, long> &degeneracy,
+                 const std::map<std::string, std::vector<long>> &holes, double epsabs,
+                 double epsrel) { return nrgljubljana_interface::dmft::occupancy(G, T, degeneracy, holes, epsabs, epsrel); },
+              "G", "T", "degeneracy", "holes"_a = std::map<std::string, std::vector<long>>{}, "epsabs"_a = 1e-10, "epsrel"_a = 1e-9)};
 
 // rebuild_hermitian_part
 static auto const _c2py_fun_61 = c2py::dispatcher_f_kw_t{c2py::cfun(
@@ -2488,10 +2496,11 @@ wrong number or size of h_imp, and a singular ω − h_imp − Δ − Σ (naming
 )DOC");
 static const auto _c2py_doc_60 = _c2py_fun_60.doc(R"DOC(
 The occupancy of G at temperature T (T = 0: the step at ω = 0). degeneracy gives the number of equivalent copies
-each block stands for (the degeneracy of the model's blocks), for every block of G and no other.
+each block stands for (the degeneracy of the model's blocks), for every block of G and no other; holes the indices
+of the hole components of a block (a Nambu block: the components d↓†), none for a block it does not name.
 
-Throws std::invalid_argument for a non-finite G, a negative or non-finite T, and a degeneracy that does not cover
-exactly the blocks of G with positive counts.
+Throws std::invalid_argument for a non-finite G, a negative or non-finite T, a degeneracy that does not cover
+exactly the blocks of G with positive counts, and holes of a block not in G, outside it or given twice.
 )DOC");
 static const auto _c2py_doc_61 = _c2py_fun_61.doc(R"DOC(
 The Hermitian part rebuilt from the spectral part and the high-frequency limit: F' = F_∞ + KK(−S) − iS.

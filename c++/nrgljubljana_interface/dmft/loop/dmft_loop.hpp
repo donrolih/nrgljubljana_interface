@@ -131,6 +131,7 @@ namespace nrgljubljana_interface::dmft {
     mu_control_t mu_control_;
     block_matrices_t onsite_;
     std::map<std::string, long> degeneracy_;
+    std::map<std::string, std::vector<long>> holes_;
     callback_t callback_;
 
     long iteration_ = 0;

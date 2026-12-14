@@ -2,6 +2,8 @@
 
 import unittest
 
+import numpy as np
+
 from nrgljubljana_interface import Solver, SemiCircular
 
 
@@ -60,6 +62,52 @@ class test_block_structure(unittest.TestCase):
             self.assertLessEqual(r.Gamma_symmetry_deviation, 1e-12, symtype)
             self.assertEqual(r.h_loc_symmetry_deviation, 0.0, symtype)
             self.assertLessEqual(r.twists[0].anomalous_coupling, 1e-10, symtype)
+
+    def test_occupancy(self):
+        # Away from half filling the occupancy of G_w equals the expectation value <n> of the solve, within what the
+        # broadening of G allows; a hole counts 1 - N_hh. U1 with spin mixing, SPSU2 with pairing and SPU1 with a
+        # field in h_loc, QS for comparison; in U1 and SPU1 also each spin.
+        cases = (("QS", "imp", None),
+                 ("U1", "ud", np.array([[0.02, 0.03 + 0.01j], [0.03 - 0.01j, -0.02]], dtype=complex)),
+                 ("SPSU2", "nambu", np.array([[0.0, 0.05], [0.05, 0.0]], dtype=complex)),
+                 ("SPU1", "nambu", np.array([[0.05, 0.04], [0.04, 0.05]], dtype=complex)))
+        for symtype, block, h in cases:
+            S = Solver(model="SIAM", symtype=symtype, mesh_max=2.0, mesh_min=1e-3, mesh_ratio=1.05)
+            S.Delta_w[block] << 0.1 * SemiCircular(1.0)
+            kw = dict(T=1e-2, Lambda=4.0, Nz=1, Tmin=1e-2, keep=200, keepenergy=8.0,
+                      model_parameters={"U1": 0.5, "eps1": -0.1})
+            if h is not None:
+                kw["h_loc"] = {block: h}
+            S.solve(**kw)
+            n = S.expv["n_d"]
+            self.assertGreater(abs(n - 1), 0.05, symtype)
+            occupancy = S.occupancy()
+            self.assertAlmostEqual(occupancy.total, n, delta=2e-2, msg=symtype)
+            N = occupancy.matrix[0]
+            if symtype == "U1":
+                self.assertAlmostEqual(N[0, 0].real, S.expv["n_d_u"], delta=2e-2, msg=symtype)
+                self.assertAlmostEqual(N[1, 1].real, S.expv["n_d_d"], delta=2e-2, msg=symtype)
+            if symtype == "SPU1":
+                self.assertAlmostEqual(N[0, 0].real, S.expv["n_d_u"], delta=2e-2, msg=symtype)
+                self.assertAlmostEqual(1 - N[1, 1].real, S.expv["n_d_d"], delta=2e-2, msg=symtype)
+            self.assertEqual(S.occupancy(S.G_w, 1e-2).total, occupancy.total, symtype)
+            if symtype in ("SPSU2", "SPU1"):
+                self.assertEqual(S.holes(), {"nambu": [1]})
+                # counted as a particle, the hole would give n_up + 1 - n_dn, far from <n>
+                self.assertGreater(abs(N[0, 0].real + N[1, 1].real - n), 0.05, symtype)
+            else:
+                self.assertEqual(S.holes(), {})
+
+    def test_occupancy_refused(self):
+        S = self.solver("SPSU2")
+        with self.assertRaisesRegex(RuntimeError, "no solve yet"):
+            S.occupancy()
+        G = S.Delta_w.copy()
+        with self.assertRaisesRegex(RuntimeError, "no T given and no solve yet"):
+            S.occupancy(G)
+        Q = self.solver("QS")
+        with self.assertRaisesRegex(ValueError, r"occupancy: G has the blocks \[\('imp', 1\)\], the solver \[\('nambu', 2\)\]"):
+            S.occupancy(Q.Delta_w, 0.01)
 
 
 if __name__ == '__main__':

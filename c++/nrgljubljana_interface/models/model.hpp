@@ -78,6 +78,9 @@ namespace nrgljubljana_interface::models {
   /// Degeneracy of each block, by name
   std::map<std::string, long> degeneracy(block_structure_t const &blocks);
 
+  /// The indices of the hole components of each block that has any
+  std::map<std::string, std::vector<long>> holes(block_structure_t const &blocks);
+
   /// Each component of a block as (orbital label, spin, kind): spin up, dn or both, kind particle or hole
   using component_labels_t = std::map<std::string, std::vector<std::tuple<std::string, std::string, std::string>>>;
 

@@ -52,7 +52,8 @@ namespace nrgljubljana_interface::dmft {
 
   } // namespace
 
-  occupancy_t occupancy(g_w_t const &G, double T, std::map<std::string, long> const &degeneracy, double epsabs, double epsrel) {
+  occupancy_t occupancy(g_w_t const &G, double T, std::map<std::string, long> const &degeneracy,
+                        std::map<std::string, std::vector<long>> const &holes, double epsabs, double epsrel) {
     if (not std::isfinite(T) or T < 0) throw std::invalid_argument("occupancy: the temperature must be finite and >= 0, got " + detail::number(T));
     detail::check_finite(G, "occupancy", "G");
     auto const &names = G.block_names();
@@ -63,15 +64,32 @@ namespace nrgljubljana_interface::dmft {
     }
     for (auto const &[name, count] : degeneracy)
       if (std::find(names.begin(), names.end(), name) == names.end()) throw std::invalid_argument("occupancy: degeneracy for block " + name + ", not in G");
+    // Whether each component of each block is a hole
+    std::vector<std::vector<bool>> hole(G.size());
+    for (long b = 0; b < long(G.size()); ++b) hole[b].assign(G[b].target_shape()[0], false);
+    for (auto const &[name, indices] : holes) {
+      auto const it = std::find(names.begin(), names.end(), name);
+      if (it == names.end()) throw std::invalid_argument("occupancy: holes for block " + name + ", not in G");
+      auto &h = hole[it - names.begin()];
+      for (long i : indices) {
+        if (i < 0 or i >= long(h.size()))
+          throw std::invalid_argument("occupancy: hole " + std::to_string(i) + " of block " + name + ", which has " + std::to_string(h.size()) + " components");
+        if (h[i]) throw std::invalid_argument("occupancy: hole " + std::to_string(i) + " of block " + name + " given twice");
+        h[i] = true;
+      }
+    }
 
     occupancy_t result;
     result.matrix = integrate_elements(G, [&](std::vector<double> const &x, std::vector<double> const &y) {
       return nrg::integrate_fermi(x, y, T, epsabs, epsrel);
     });
     for (long b = 0; b < long(G.size()); ++b) {
-      double trace = 0;
-      for (long i = 0; i < result.matrix[b].extent(0); ++i) trace += result.matrix[b](i, i).real();
-      result.total += double(degeneracy.at(names[b])) * trace;
+      double particles = 0;
+      for (long i = 0; i < result.matrix[b].extent(0); ++i) {
+        double const n = result.matrix[b](i, i).real();
+        particles += hole[b][i] ? 1 - n : n;
+      }
+      result.total += double(degeneracy.at(names[b])) * particles;
     }
     return result;
   }

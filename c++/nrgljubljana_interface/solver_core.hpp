@@ -224,6 +224,9 @@ namespace nrgljubljana_interface {
     /// The degeneracy of each block of G: the number of equivalent copies it stands for (2 for both spins in one block)
     [[nodiscard]] std::map<std::string, long> degeneracy() const { return models::degeneracy(blocks_); }
 
+    /// The indices of the hole components of each block that has any (the components d↓† of a Nambu block)
+    [[nodiscard]] std::map<std::string, std::vector<long>> holes() const { return models::holes(blocks_); }
+
     /**
      * @brief The components of each block, in the order of its rows and columns.
      *

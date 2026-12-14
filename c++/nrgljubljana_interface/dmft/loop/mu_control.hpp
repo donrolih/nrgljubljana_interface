@@ -45,9 +45,10 @@ namespace nrgljubljana_interface::dmft {
     g_w_t Sigma;
     /// μ of the solve
     double mu = 0;
-    /// The temperature, and the degeneracy of each block (the model's)
+    /// The temperature, the degeneracy of each block and the indices of its hole components (the model's)
     double T = 0;
     std::map<std::string, long> degeneracy = {};
+    std::map<std::string, std::vector<long>> holes = {};
   };
 
   /// What the μ control did

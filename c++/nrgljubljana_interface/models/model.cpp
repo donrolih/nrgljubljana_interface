@@ -109,6 +109,14 @@ namespace nrgljubljana_interface::models {
     return result;
   }
 
+  std::map<std::string, std::vector<long>> holes(block_structure_t const &blocks) {
+    std::map<std::string, std::vector<long>> result;
+    for (auto const &b : blocks)
+      for (long i = 0; i < long(b.components.size()); ++i)
+        if (b.components[i].hole) result[b.name].push_back(i);
+    return result;
+  }
+
   spin_partner_t spin_partner(long i, long j, long n) {
     if (n < 1 or i < 0 or j < 0 or i >= 2 * n or j >= 2 * n)
       throw std::invalid_argument("spin_partner: (" + std::to_string(i) + ", " + std::to_string(j) + ") is not in a Nambu block of "

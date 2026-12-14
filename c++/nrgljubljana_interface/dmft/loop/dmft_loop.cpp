@@ -144,6 +144,7 @@ namespace nrgljubljana_interface::dmft {
       throw std::invalid_argument("dmft_loop: the mixer moves μ, which needs a μ control with a goal");
     onsite_     = lattice_.onsite_energy(models::gf_struct(m.blocks));
     degeneracy_ = models::degeneracy(m.blocks);
+    holes_      = models::holes(m.blocks);
     if (not params_.run_dir.empty()) on_rank_0(solver_.communicator(), [&] { std::filesystem::create_directories(params_.run_dir); });
   }
 
@@ -310,7 +311,7 @@ namespace nrgljubljana_interface::dmft {
     // 4–6: G_loc at μ, μ_next, Δ_out
     auto const G_loc      = lattice_.local_gf(Sigma, mu_);
     bool const mixer_mu   = mixer_.moves_mu(n);
-    mu_input_t const mu_input{Sigma, mu_, params_.solve_params.T, degeneracy_};
+    mu_input_t const mu_input{Sigma, mu_, params_.solve_params.T, degeneracy_, holes_};
     auto adjusted         = mixer_mu ? mu_control_.filling(mu_input, lattice_) : mu_control_.adjust(mu_input, lattice_);
     if (mixer_mu) adjusted.report.status = "mixer";
     r.mu_report           = adjusted.report;

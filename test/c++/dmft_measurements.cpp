@@ -145,6 +145,18 @@ TEST(Measurements, OccupancyMatrixAndTotal) {
   EXPECT_NEAR(n.total, 2 * n1 + (M_up()(0, 0).real() + M_up()(1, 1).real()) * n2, 1e-8);
 }
 
+// A hole component counts 1 − N_ii in the total; the matrix is that without holes
+TEST(Measurements, OccupancyWithHoles) {
+  auto const mesh = test_mesh();
+  auto const G    = make_gf(mesh, b1, b2);
+  std::map<std::string, long> const deg{{"imp", 2}, {"up", 1}};
+  auto const n = occupancy(G, 0.02, deg);
+  auto const h = occupancy(G, 0.02, deg, {{"up", {1}}});
+  for (long b = 0; b < 2; ++b) EXPECT_EQ(h.matrix[b], n.matrix[b]) << b;
+  EXPECT_NEAR(h.total, n.total - n.matrix[1](1, 1).real() + (1 - n.matrix[1](1, 1).real()), 1e-12);
+  EXPECT_EQ(occupancy(G, 0.02, deg, {{"up", {}}}).total, n.total);
+}
+
 // Bands differing only in amplitude: ∫ |ΔA| = |ΔG0| ∫ S_B / (π G0); off-diagonal elements add the real and imaginary parts
 TEST(Measurements, SpectralDistance) {
   auto const mesh = test_mesh();
@@ -175,6 +187,10 @@ TEST(Measurements, Errors) {
   expect_invalid_argument([&] { occupancy(G, 0.01, {{"imp", 2}}); }, "no degeneracy for block up");
   expect_invalid_argument([&] { occupancy(G, 0.01, {{"imp", 2}, {"up", 1}, {"dn", 1}}); }, "degeneracy for block dn, not in G");
   expect_invalid_argument([&] { occupancy(G, 0.01, {{"imp", 0}, {"up", 1}}); }, "the degeneracy of block imp is 0");
+  expect_invalid_argument([&] { occupancy(G, 0.01, deg, {{"dn", {0}}}); }, "occupancy: holes for block dn, not in G");
+  expect_invalid_argument([&] { occupancy(G, 0.01, deg, {{"up", {2}}}); }, "occupancy: hole 2 of block up, which has 2 components");
+  expect_invalid_argument([&] { occupancy(G, 0.01, deg, {{"up", {-1}}}); }, "occupancy: hole -1 of block up, which has 2 components");
+  expect_invalid_argument([&] { occupancy(G, 0.01, deg, {{"up", {1, 1}}}); }, "occupancy: hole 1 of block up given twice");
 
   auto bad                  = G;
   bad[1].data()(5, 1, 1) = {0.0, std::numeric_limits<double>::quiet_NaN()};
