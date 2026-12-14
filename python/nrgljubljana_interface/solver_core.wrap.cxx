@@ -220,10 +220,11 @@ PyMethodDef c2py::tp_methods<_c2py_cls_1>[] = {
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 
-constexpr auto _c2py_doc_member_7  = R"DOC(Logarithmic discretization parameter.)DOC";
-constexpr auto _c2py_doc_member_8  = R"DOC(Number of discretization meshes (interleaved twist parameters z).)DOC";
-constexpr auto _c2py_doc_member_9  = R"DOC(Lowest energy scale on the Wilson chain.)DOC";
-constexpr auto _c2py_doc_member_10 = R"DOC(Maximum number of states to keep at each NRG step.)DOC";
+constexpr auto _c2py_doc_member_7 = R"DOC(Logarithmic discretization parameter.)DOC";
+constexpr auto _c2py_doc_member_8 = R"DOC(Number of discretization meshes (interleaved twist parameters z).)DOC";
+constexpr auto _c2py_doc_member_9 = R"DOC(Lowest energy scale on the Wilson chain.)DOC";
+constexpr auto _c2py_doc_member_10 = R"DOC(Maximum number of states to keep at each NRG step. The number needed grows with the ratio of bandrescale to
+the half-width of the support of Γ.)DOC";
 constexpr auto _c2py_doc_member_11 = R"DOC(Cut-off energy for truncation.)DOC";
 constexpr auto _c2py_doc_member_12 = R"DOC(Minimum number of states to keep at each NRG step.)DOC";
 constexpr auto _c2py_doc_member_13 = R"DOC(Temperature, :math:`k_B T / D`.)DOC";
@@ -231,7 +232,9 @@ constexpr auto _c2py_doc_member_14 = R"DOC(Width of the logarithmic gaussian use
 constexpr auto _c2py_doc_member_15 = R"DOC(Parameter for the Gaussian convolution step.)DOC";
 constexpr auto _c2py_doc_member_16 = R"DOC(Deprecated: FDM is the only method. Accepted values are "" (not set) and "fdm".)DOC";
 constexpr auto _c2py_doc_member_17 =
-   R"DOC(Band rescaling factor (half-width of the support of the hybridisation function); set to mesh_max if negative.)DOC";
+   R"DOC(Half-width of the NRG energy window [−bandrescale, bandrescale]; set to mesh_max if negative. The window must
+contain the support of the hybridisation function Γ. A window much wider than the support of Γ needs a larger
+keep (or keepenergy) for the same accuracy, since the Wilson chain then does not decay at the assumed rate.)DOC";
 constexpr auto _c2py_doc_member_18 =
    R"DOC(Floor of the hybridisation spectrum Γ = (Δ† − Δ)/2i: eigenvalues below it are raised to it (in-process route;
 the script route raises each element of −Im Δ below it).)DOC";

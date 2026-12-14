@@ -94,7 +94,7 @@ The same steps can be written in Python, for full control of each one:
    for iteration in range(1, 51):
        S.Delta_w << Delta
        h_loc = {name: h[b] - mu * np.eye(size) for b, (name, size) in enumerate(S.gf_struct)}
-       S.solve(T=T, Lambda=2.0, Nz=4, keep=2000, model_parameters={"U1": U, "eps1": 0}, h_loc=h_loc)
+       S.solve(T=T, Lambda=2.0, Nz=4, keep=2000, bandrescale=10.0, model_parameters={"U1": U, "eps1": 0}, h_loc=h_loc)
        Sigma, Sigma_projection = causal_projection(S.Sigma_w, 1e-12)
 
        adjusted = mu_control.adjust(MuInputT(Sigma=Sigma, mu=mu, T=T, degeneracy={"imp": 2}), lattice)
@@ -110,6 +110,11 @@ The same steps can be written in Python, for full control of each one:
 
 ``h_loc`` is ⟨h⟩ − μ, rebuilt from the current μ before each solve, as ``DMFTLoop`` does; ``eps1`` stays 0 (see
 :ref:`dmft_level`).
+
+The NRG energy window is [−``bandrescale``, ``bandrescale``] (by default [−``mesh_max``, ``mesh_max``]), here
+[−10, 10]. It must contain the support of Γ in every iteration, which in a DMFT loop can grow beyond the band (the
+Hubbard bands at large U); a window much wider than the support of Γ needs a larger ``keep`` for the same accuracy
+(see :ref:`the guide <aim>`).
 
 ``lattice.self_consistency(Sigma, mu)`` returns the local Green's function and Δ at that μ; here the G_loc at the
 next μ is the one compared in the next iteration. ``mixer.mix_hybridization`` mixes Γ = −Im Δ of Δ and Δ_out and

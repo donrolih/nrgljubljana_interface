@@ -82,6 +82,12 @@ the default is to use an energy window with the same extent as the
 logarithmic mesh, which in this example would be :math:`[-2:2]`, i.e., larger
 than the support of the hybridisation function that we actually use; this
 is achieved by setting the parameter ``bandrescale`` (back) to 1.
+The window must contain the support of the hybridisation function, but a window
+much wider than that support costs accuracy: the Wilson chain then does not
+decay at the rate which the truncation assumes, and more states must be kept.
+For example, for a hybridisation function of half-width 1 and the window
+:math:`[-10:10]`, ``keep=400`` gives an occupancy off by 3%, and ``keep=4000``
+(with ``keepenergy=20``) by 0.1%.
 All other parameters have suitable default values for our purposes.
 
 Finally, we have set the model parameters. These are contained in a separate Python

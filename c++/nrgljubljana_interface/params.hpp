@@ -73,7 +73,8 @@ namespace nrgljubljana_interface {
     /// Lowest energy scale on the Wilson chain.
     double Tmin = 1e-4;
 
-    /// Maximum number of states to keep at each NRG step.
+    /// Maximum number of states to keep at each NRG step. The number needed grows with the ratio of bandrescale to
+    /// the half-width of the support of Γ.
     size_t keep = 100;
 
     /// Cut-off energy for truncation.
@@ -94,7 +95,9 @@ namespace nrgljubljana_interface {
     /// Deprecated: FDM is the only method. Accepted values are "" (not set) and "fdm".
     std::string method = "";
 
-    /// Band rescaling factor (half-width of the support of the hybridisation function); set to mesh_max if negative.
+    /// Half-width of the NRG energy window [−bandrescale, bandrescale]; set to mesh_max if negative. The window must
+    /// contain the support of the hybridisation function Γ. A window much wider than the support of Γ needs a larger
+    /// keep (or keepenergy) for the same accuracy, since the Wilson chain then does not decay at the assumed rate.
     double bandrescale = -1.0;
 
     /// Floor of the hybridisation spectrum Γ = (Δ† − Δ)/2i: eigenvalues below it are raised to it (in-process route;
