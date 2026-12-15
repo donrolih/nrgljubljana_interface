@@ -7,7 +7,7 @@ endforeach()
 # List of all tests, by CTest label: unit (no NRG run), solver (short NRG runs), long (manual)
 #file(GLOB_RECURSE all_tests RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *.cpp)
 set(unit_tests refreq_log.cpp hilbert_transform.cpp nrg_libraries.cpp nrg_adapters.cpp parameter_file.cpp models.cpp solver_construction.cpp chains.cpp calculation.cpp options_and_result.cpp processing.cpp param_rendering.cpp nrg_output.cpp broadening.cpp dmft_causality.cpp dmft_self_energy.cpp dmft_measurements.cpp dmft_lattice.cpp dmft_mixing.cpp dmft_mu_control.cpp dmft_convergence.cpp dmft_loop.cpp)
-set(solver_tests siam.cpp solver_hdf5.cpp raw_results.cpp independent_solves.cpp deferred_broadening.cpp solve_chain.cpp)
+set(solver_tests siam.cpp solver_hdf5.cpp raw_results.cpp independent_solves.cpp deferred_broadening.cpp solve_chain.cpp orbital_mixing.cpp)
 set(long_tests)
 set(all_tests ${unit_tests} ${solver_tests} ${long_tests})
 
@@ -156,3 +156,7 @@ add_dependencies(broadening broaden kk)
 target_link_libraries(nrg_libraries nrgljubljana::workflow nrgljubljana::numerics)
 target_link_libraries(nrg_adapters nrgljubljana::numerics)
 target_link_libraries(dmft_causality nrgljubljana::numerics)
+
+# The template route of NRG Ljubljana (instantiate, solve) and its templates
+target_link_libraries(orbital_mixing nrgljubljana::workflow)
+target_compile_definitions(orbital_mixing PRIVATE NRG_TEMPLATE_DIR="${nrgljubljana_SOURCE_DIR}/share/workflow/templates")
