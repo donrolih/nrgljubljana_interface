@@ -1,0 +1,12 @@
+{
+  "precision": 1e-11,
+  "reason": "10 x the largest measured difference (5.0e-13, G of SIAM_U1 at 8 BLAS threads against the reference at 1), rounded up to a power of ten.",
+  "measured": {
+    "spread_between_runs": 5.0e-13,
+    "vs_reference": 5.0e-13
+  },
+  "method": "max |a.data - b.data| over all blocks and points (as h5diff), per Green's function, and |a - b| per expectation value; runs at 1 and 8 BLAS threads (OpenBLAS via FlexiBLAS)",
+  "reference_from": "The output of this test at 1 BLAS thread.",
+  "measured_with": "NRG Ljubljana f5817ded (donrolih/nrgljubljana), TRIQS 4.0.2, foss/2026.1",
+  "date": "2026-12-16"
+}
