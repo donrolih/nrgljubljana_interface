@@ -286,9 +286,9 @@ namespace {
     std::map<std::string, double> const two_interaction{{"U1", 0.5}, {"U2", 0.4}, {"U12", 0.2}, {"J12", 0.1}};
     auto const h2 = cmat({{0.1, {0.04, 0.03}}, {{0.04, -0.03}, -0.05}});
     std::vector<case_t> cases;
-    // U1: one orbital with spin mixing everywhere
-    cases.push_back({"SIAM U1 complex", "SIAM", "U1", 1, mixed_chain(), {{0, 1}}, false, true, {{"eps1", 0.02}}, {{"U1", 0.5}},
-                     {{"ud", h2}}, {{"ud", cmatrix(h2 + diagonal({0.02, 0.02}))}}});
+    // U1: one orbital with spin mixing everywhere, a field B1 spinz = diag(B1/2, -B1/2)
+    cases.push_back({"SIAM U1 complex", "SIAM", "U1", 1, mixed_chain(), {{0, 1}}, false, true, {{"eps1", 0.02}, {"B1", 0.04}}, {{"U1", 0.5}},
+                     {{"ud", h2}}, {{"ud", cmatrix(h2 + diagonal({0.04, 0.0}))}}});
     // U1: two orbitals
     {
       coefficients_t c{hermitian({0.3, 0.25, 0.28, 0.22}, 0.03, true), {}, {}};
@@ -315,13 +315,15 @@ namespace {
                        {{0, 1, 2, 3}}, true, true, two_levels, two_interaction, {{"nambu", h}},
                        {{"nambu", cmatrix(h + diagonal({0.02, -0.03, -0.02, 0.03}))}}});
     }
-    // SPU1: one orbital, a field on the impurity and the chain, complex pairing
+    // SPU1: one orbital, a field on the impurity (B1 and h_loc) and the chain, complex pairing; B1 spinz gives B1/2 to
+    // the particle and to the hole
     {
       auto dn = siam_chain();
       for (auto &E : dn.E) E(0, 0) += 0.012;
       auto const h = spinor(m1(0.1), m1(0.05), m1({0.04, 0.02}));
       cases.push_back({"SIAM SPU1 complex", "SIAM", "SPU1", 2, nambu(siam_chain(), dn, {m1({0.03, 0.01}), m1({0.02, -0.01}), m1({0.01, 0.005})}),
-                       {{0, 1}}, true, true, {{"eps1", -0.1}}, {{"U1", 0.5}}, {{"nambu", h}}, {{"nambu", cmatrix(h + diagonal({-0.1, 0.1}))}}});
+                       {{0, 1}}, true, true, {{"eps1", -0.1}, {"B1", 0.06}}, {{"U1", 0.5}}, {{"nambu", h}},
+                       {{"nambu", cmatrix(h + diagonal({-0.07, 0.13}))}}});
     }
     // SPU1: two orbitals, complex, a field, a pairing that is not a singlet
     {

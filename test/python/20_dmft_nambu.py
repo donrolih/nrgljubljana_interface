@@ -24,7 +24,7 @@ def loop_of(name, symtype, U, mu, steps, iterations, seed, **solve_kw):
     shutil.rmtree(run_dir, ignore_errors=True)
     S = Solver(model="SIAM", symtype=symtype, **MESH)
     loop = DMFTLoop(S, BetheLattice(1.0), LinearMixer(0.5), Convergence(eps=1e-12, min_iter=iterations + 1), run_dir=run_dir,
-                    model_parameters={"U1": U, "eps1": 0}, **solve_kw)
+                    model_parameters=dict({"U1": U, "eps1": 0}, **({"B1": 0} if symtype in ("U1", "SPU1") else {})), **solve_kw)
     loop.set_callback(lambda step: steps.append(step))
     loop.initialize(seed(S) if callable(seed) else seed, mu)
     status = loop.run(iterations)

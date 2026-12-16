@@ -590,11 +590,11 @@ TEST(Seed, Models) {
       {{"imp", m2(0, dcomplex(0.01, 0.02), dcomplex(0.01, -0.02), 0)}},
       {"n_d1", "n_d2^2", "S_d1S_d2", "n_d1n_d2", "SigmaHartree_d1_d2", "SigmaHartree_d1_d2_im"}},
      {"Holstein", "QS", {{"U1", 0.5}, {"eps1", -0.25}, {"omega", 0.1}, {"g1", 0.05}, {"n1", 1}, {"Nph", 4}}, {}, {"n_d", "nph", "displ", "aan"}},
-     {"SIAM", "U1", {{"U1", 0.5}, {"eps1", -0.25}}, {{"ud", m2(0.01, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01), -0.01)}},
+     {"SIAM", "U1", {{"U1", 0.5}, {"eps1", -0.25}, {"B1", 0.01}}, {{"ud", m2(0.01, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01), -0.01)}},
       {"n_d", "A_d_u", "self_d_d", "SZd", "SigmaHartree_d_u_d_d", "SigmaHartree_d_u_d_d_im", "hop0"}},
      {"SIAM", "SPSU2", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, -0.01)}},
       {"n_d", "A_d", "Ac_d", "selfc_d", "sigma_d", "SigmaHartree_d", "SigmaHartree_d_dc", "SigmaHartree_dc", "hop0"}},
-     {"SIAM", "SPU1", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, 0.02)}},
+     {"SIAM", "SPU1", {{"U1", 0.5}, {"eps1", -0.25}, {"B1", 0.01}}, {{"nambu", m2(0.01, 0.05, 0.05, 0.02)}},
       {"n_d", "Ac_d", "selfc_d", "SZd", "SigmaHartree_d_dc", "hop0"}},
      {"2orb-UJ", "SPSU2",
       {{"U1", 0.5}, {"U2", 0.5}, {"U12", 0.3}, {"J12", 0.1}, {"eps1", -0.4}, {"eps2", -0.4}},
@@ -646,7 +646,9 @@ TEST(Seed, RunNewSymmetryTypes) {
   for (auto const &c : cases) {
     scratch_dir const scratch("run-" + c.symtype);
     auto S  = make_solver("SIAM", c.symtype);
-    auto sp = params({{"U1", 0.5}, {"eps1", -0.25}}, c.h_loc);
+    std::map<std::string, double> parameters{{"U1", 0.5}, {"eps1", -0.25}};
+    if (c.symtype != "SPSU2") parameters["B1"] = 0.0; // the field of the SIAM in U1 and SPU1
+    auto sp = params(parameters, c.h_loc);
     sp.T    = 0.1;
     auto const chain = has_holes(S) ? nambu_chain(S.chain_modes()) : test_chain(S.chain_modes());
     auto e           = error_of([&] {

@@ -7,6 +7,11 @@ import numpy as np
 from nrgljubljana_interface import Solver, SemiCircular
 
 
+def siam_parameters(symtype, **p):
+    """The parameters of the shipped SIAM: B1 (here 0) in the symmetry types with a field"""
+    return dict(p, B1=0.0) if symtype in ("QSZ", "U1", "SPU1") else p
+
+
 class test_block_structure(unittest.TestCase):
 
     def solver(self, symtype, **kw):
@@ -51,7 +56,7 @@ class test_block_structure(unittest.TestCase):
             S = self.solver(symtype)
             S.Delta_w[block] << 0.1 * SemiCircular(1.0)
             S.solve(T=1e-2, Lambda=4.0, Nz=1, Tmin=1e-2, keep=100, keepenergy=6.0,
-                    model_parameters={"U1": 0.5, "eps1": -0.25})
+                    model_parameters=siam_parameters(symtype, U1=0.5, eps1=-0.25))
             self.assertAlmostEqual(S.expv["n_d"], 1.0, places=4, msg=symtype)
             G = S.G_w[block].data
             self.assertEqual(G.shape[1:], (2, 2), symtype)
@@ -75,7 +80,7 @@ class test_block_structure(unittest.TestCase):
             S = Solver(model="SIAM", symtype=symtype, mesh_max=2.0, mesh_min=1e-3, mesh_ratio=1.05)
             S.Delta_w[block] << 0.1 * SemiCircular(1.0)
             kw = dict(T=1e-2, Lambda=4.0, Nz=1, Tmin=1e-2, keep=200, keepenergy=8.0,
-                      model_parameters={"U1": 0.5, "eps1": -0.1})
+                      model_parameters=siam_parameters(symtype, U1=0.5, eps1=-0.1))
             if h is not None:
                 kw["h_loc"] = {block: h}
             S.solve(**kw)
