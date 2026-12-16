@@ -1,0 +1,12 @@
+{
+  "precision": 1e-8,
+  "reason": "Above the rounding of the reference: its expectation values are printed to 10 significant digits (hop0 = -1.801827567, so 5e-10). The model route on the chain of the template route agrees to 5.4e-13 in G and to the printed digits in the expectation values; the spread between runs at 1 and 8 BLAS threads is 4.7e-13.",
+  "measured": {
+    "spread_between_runs": 4.7e-13,
+    "vs_reference": 5.4e-13
+  },
+  "method": "max |a - b| of G at the reference's complex z, per spectrum (sum of the raw FDM bins w / (z - omega)), and of each mapped FDM expectation value; runs at 1 and 8 BLAS threads (OpenBLAS via FlexiBLAS)",
+  "reference_from": "The template routes of NRG Ljubljana 940066a6 (test/mixchain+nrgrun: mixchain_u1, mixchain_u1_rotated, mixchain_spsu2, rerun with the FDM spectra of the templates' operators and FDM expectation values, 2026-12-12): the chain of each (chain.dat), G at complex z from the raw bins, customfdm.",
+  "measured_with": "NRG Ljubljana f5817ded (donrolih/nrgljubljana), TRIQS 4.0.2, foss/2026.1",
+  "date": "2026-12-16"
+}
