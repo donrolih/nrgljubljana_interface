@@ -42,7 +42,15 @@ Python bindings. The most notable changes are:
   twist can be solved in another process; any twist value `z`
 * `h_loc`: a one-body term per block, from outside the model (complex terms give a complex run)
 * Models with several impurity orbitals, also side-coupled ones; G, F_l, F_r, I and Σ of every block element,
-  chi_NN of every pair of orbitals and chi_SS (QS, QSZ)
+  chi_NN of every pair of orbitals and chi_SS (all symmetry types but ISO)
+* The symmetry types U1 (spin mixing: one block `ud` with both spins), SPSU2 and SPU1 (pairing: one block `nambu`,
+  the spinor (d↑, d↓†)); `S.components()`, `S.degeneracy()` and `S.holes()` describe the blocks
+* Δ and `h_loc` may mix the spins (U1) or carry pairing (SPSU2, SPU1); the particle-hole part of ∫Γ dω must vanish,
+  as for a BCS bath. Hermiticity of `h_loc`, and spin symmetry in SPSU2, are checked to `symmetry_tolerance`; the
+  result records `Gamma_symmetry_deviation`, `h_loc_symmetry_deviation` and, per twist, `anomalous_coupling`
+* Γ that mixes bath-coupled orbitals in QS is solved on a chain with the same mixing
+* The shipped `SIAM` with a field `B1` also in U1 and SPU1 (`B1` is required there, as in QSZ); `2orb-UJ` in U1 and
+  SPSU2
 * `Solver(..., mpi=False)` makes no MPI calls, so that different ranks can solve different problems
 
 ### DMFT layer (`nrgljubljana_interface.dmft`)
@@ -51,6 +59,8 @@ Python bindings. The most notable changes are:
 * Lattices: `BetheLattice`, `TabulatedLattice`, `CallableLattice`
 * Mixing of Γ = −Im Δ: `LinearMixer`, `BroydenMixer`; chemical-potential control `MuControl`; `Convergence`
 * `DMFTLoop`: the loop driver, with `stats.dat`, a checkpoint and history in HDF5, and `resume`; under MPI
+* Blocks `ud` and `nambu` in the lattices, the occupancy and the loop: μ enters with τ₃ (−μ on a particle, +μ on a
+  hole), and a hole counts 1 − N in the filling
 
 ### Fixes
 * QSZ with a spin-dependent Δ: the templates coupled both spins through Γ of spin up, so every earlier QSZ result
@@ -62,6 +72,8 @@ Python bindings. The most notable changes are:
 ### Documentation
 * New pages: the DMFT layer and the impurity level, solve options and results, defining a model, one page per
   shipped model; the guide scripts rewritten on the models and the DMFT layer
+* The blocks of every symmetry type, spin mixing and pairing in `defining_models`; two guide examples, a transverse
+  magnetic field (U1) and a magnetic impurity on a BCS superconductor (SPSU2, Yu-Shiba-Rusinov states)
 * `adding_models` and the template files of the guide removed
 
 
