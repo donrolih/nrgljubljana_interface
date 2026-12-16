@@ -22,8 +22,10 @@ Python bindings. The most notable changes are:
 * Every parameter a model uses must be given in `model_parameters`; a missing one is named in the error
 * In a DMFT loop the impurity level comes through the solve parameter `h_loc` (the loop sets it to the on-site
   energy minus μ), so loop scripts pass the model's level as 0 (`"eps1": 0`)
-* The expectation values of the Hartree term of Σ are `SigmaHartree_<orbital>` (`SigmaHartree_<orbital>_<orbital>`
-  and its `_im` part for an off-diagonal element; `_u`, `_d` appended in QSZ) instead of `SigmaHartree`
+* The expectation values of the Hartree term of Σ are `SigmaHartree_<component>` and
+  `SigmaHartree_<component>_<component>` with its `_im` part for an off-diagonal element, instead of `SigmaHartree`;
+  a component is the orbital (`d`, `d1`), with `_u` or `_d` in QSZ and U1 and `c` for a hole (`SigmaHartree_d_u`,
+  `SigmaHartree_d1_u_d2_u`, `SigmaHartree_d_dc`)
 * `A_w` and `C_w` are the Hermitian spectral matrices -(X - X†)/(2πi) of G and I: unchanged on the diagonal and for a
   real symmetric G, and the spectral density of each element for a complex block; `B_l_w` and `B_r_w` stay
   -Im F / π per element

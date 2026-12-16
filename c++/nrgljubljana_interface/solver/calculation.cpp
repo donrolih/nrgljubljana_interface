@@ -183,10 +183,10 @@ namespace nrgljubljana_interface {
     }
     if (not orbitals.empty() and orbitals.front() == "d[]") singlet("hop0", "hop[f[0], d[]]", true);
 
-    // A component's name in the Hartree singlets: its orbital, with its spin in U1 and c for a hole
+    // A component's name in the Hartree singlets: its orbital, with its spin in QSZ and U1 and c for a hole
     auto const tag = [&](models::component_t const &c) {
       auto const x = operator_suffix(orbitals.at(c.orbital));
-      if (symtype == "U1") return x + (c.spin == models::spin_t::up ? "_u" : "_d");
+      if (symtype == "QSZ" or symtype == "U1") return x + (c.spin == models::spin_t::up ? "_u" : "_d");
       return x + (c.hole ? "c" : "");
     };
     // S = {[ψ_i, Hint], ψ_j†}, ψ = c for a particle and c† for a hole, averaged over the spins of a component of both
@@ -212,14 +212,13 @@ namespace nrgljubljana_interface {
               S = "(" + S + (p.sign < 0 ? " - " : " + ") + "conj[" + anticommutator(b.components[p.i], b.components[p.j]) + "]) / 2";
             }
             auto const base = "SigmaHartree_" + tag(ci) + (i == j ? "" : "_" + tag(b.components[j]));
-            auto const spin = symtype == "QSZ" ? spin_suffix(ci.spin) : std::string{};
             if (i == j) {
-              singlet(base + spin, "Expand[" + S + "]", false);
-              result.hartree.push_back({{b.name, i, j}, base + spin, ""});
+              singlet(base, "Expand[" + S + "]", false);
+              result.hartree.push_back({{b.name, i, j}, base, ""});
             } else {
-              singlet(base + spin, "Expand[(" + S + " + conj[" + S + "]) / 2]", false);
-              singlet(base + "_im" + spin, "Expand[(" + S + " - conj[" + S + "]) / (2 I)]", false);
-              result.hartree.push_back({{b.name, i, j}, base + spin, base + "_im" + spin});
+              singlet(base, "Expand[(" + S + " + conj[" + S + "]) / 2]", false);
+              singlet(base + "_im", "Expand[(" + S + " - conj[" + S + "]) / (2 I)]", false);
+              result.hartree.push_back({{b.name, i, j}, base, base + "_im"});
             }
           }
       }

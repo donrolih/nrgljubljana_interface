@@ -334,7 +334,7 @@ TEST(Table, Correlators) {
   EXPECT_EQ(qsz.correlators.at("G"), (std::vector<correlator_entry_t>{{{"up", 0, 0}, "A_d-A_d-u", "A_d", "A_d", "u", "d"},
                                                                        {{"dn", 0, 0}, "A_d-A_d-d", "A_d", "A_d", "d", "d"}}));
   EXPECT_EQ(qsz.correlators.at("chi_SS"), (std::vector<correlator_entry_t>{{{"imp", 0, 0}, "SZd-SZd", "SZd", "SZd", "", "s"}}));
-  EXPECT_EQ(qsz.hartree, (std::vector<hartree_term_t>{{{"up", 0, 0}, "SigmaHartree_d-u", ""}, {{"dn", 0, 0}, "SigmaHartree_d-d", ""}}));
+  EXPECT_EQ(qsz.hartree, (std::vector<hartree_term_t>{{{"up", 0, 0}, "SigmaHartree_d_u", ""}, {{"dn", 0, 0}, "SigmaHartree_d_d", ""}}));
 
   auto const iso = model_correlator_table(models::block_structure("ISO", 1), {"d[]"}, "ISO", std::nullopt);
   EXPECT_EQ(iso.correlators.at("G").size(), 1u);
@@ -458,8 +458,8 @@ TEST(Files, SiamQsz) {
             "Hloc = (0.05) number[d[], UP];\n"
             "H = H0 + Heps + Hloc + Hint + Hc;\n");
   for (auto const *line : {"mtSingletOp[\"SZd\", spinz[d[]]];\n", "mtSingletOp[\"n_d_u\", number[d[], UP]];\n",
-                           "mtSingletOp[\"SigmaHartree_d-u\", Expand[antikomutator[komutator[d[AN, UP], Hint /. params], d[CR, UP]]]];\n",
-                           "mtSingletOp[\"SigmaHartree_d-d\", Expand[antikomutator[komutator[d[AN, DO], Hint /. params], d[CR, DO]]]];\n"})
+                           "mtSingletOp[\"SigmaHartree_d_u\", Expand[antikomutator[komutator[d[AN, UP], Hint /. params], d[CR, UP]]]];\n",
+                           "mtSingletOp[\"SigmaHartree_d_d\", Expand[antikomutator[komutator[d[AN, DO], Hint /. params], d[CR, DO]]]];\n"})
     EXPECT_TRUE(contains(files.operators, line)) << line;
   EXPECT_FALSE(contains(files.operators, "sigma_d"));
   EXPECT_EQ(S.correlator_table().ops, (std::vector<std::string>{"n_d", "n_d^2", "SZd", "n_d_u", "n_d_d", "hop0"}));

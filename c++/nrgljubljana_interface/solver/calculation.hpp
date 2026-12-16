@@ -60,8 +60,8 @@ namespace nrgljubljana_interface {
    * selfc_o; QS and SPSU2 sigma_o; QSZ, U1 and SPU1 SZo, n_o_u, n_o_d; hop0 if the first orbital is d[]. Except in
    * ISO the Hartree singlets of every element (i, j), i <= j, of every block, from S = {[ψ_i, Hint], ψ_j†} with
    * ψ = o for a particle and o† for a hole: SigmaHartree_ti = S (i = j), SigmaHartree_ti_tj = (S + S†)/2 and
-   * SigmaHartree_ti_tj_im = (S - S†)/(2i), t the component's tag (o; o_u, o_d in U1; oc for a hole), averaged over
-   * the spins in QS, -u and -d per spin in QSZ, averaged with the element of its spin partner in SPSU2.
+   * SigmaHartree_ti_tj_im = (S - S†)/(2i), t the component's tag (o; o_u, o_d in QSZ and U1; oc for a hole),
+   * averaged over the spins in QS, averaged with the element of its spin partner in SPSU2.
    */
   interface_operators_t interface_operators(models::block_structure_t const &blocks, std::vector<std::string> const &orbitals,
                                             std::string const &symtype);
