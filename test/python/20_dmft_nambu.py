@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 
 # The DMFT loop with matrix blocks on the Bethe lattice, a few iterations at fixed μ:
-# - SPSU2 without pairing against QS: the solves agree, so the particle of G_loc is G_loc of QS and the hole
-#   -conj G_loc(-w);
+# - SPSU2 without pairing against QS: the solves agree, so the particle of G_loc and of Σ of the last solve is that of
+#   QS and the hole -conj of it at -w, with no anomalous part;
 # - U1 against QS on a short chain with every state kept, where the two agree exactly (with truncation U1 keeps fewer
 #   spin multiplets than QS for the same number of states);
 # - the attractive Hubbard model in SPSU2 from a seed with pairing: the pairing stays, and the anomalous Hartree term
@@ -37,13 +37,19 @@ class test_dmft_nambu(unittest.TestCase):
         U, mu = 2.0, 0.7  # away from half filling
         kw = dict(T=0.01, Lambda=4.0, Nz=1, Tmin=1e-2, keep=200, keepenergy=8.0)
         qs_steps, steps = [], []
-        _, qs, _ = loop_of("spsu2", "QS", U, mu, qs_steps, 2, U / 2 - 1e-4j, **kw)
+        Q, qs, _ = loop_of("spsu2", "QS", U, mu, qs_steps, 2, U / 2 - 1e-4j, **kw)
         S, nambu, _ = loop_of("spsu2", "SPSU2", U, mu, steps, 2, U / 2 - 1e-4j, **kw)
         G, N = qs.G_loc()['imp'].data[:, 0, 0], nambu.G_loc()['nambu'].data
         scale = np.abs(G).max()
         np.testing.assert_allclose(N[:, 0, 0], G, atol=1e-8 * scale)
         np.testing.assert_allclose(N[:, 1, 1], -np.conj(G[::-1]), atol=1e-8 * scale)
         self.assertLess(np.abs(N[:, 0, 1]).max(), 1e-8 * scale)
+        Sigma, Sigma_N = Q.Sigma_w['imp'].data[:, 0, 0], S.Sigma_w['nambu'].data
+        scale = np.abs(Sigma).max()
+        np.testing.assert_allclose(Sigma_N[:, 0, 0], Sigma, atol=1e-8 * scale)
+        np.testing.assert_allclose(Sigma_N[:, 1, 1], -np.conj(Sigma[::-1]), atol=1e-8 * scale)
+        self.assertLess(np.abs(Sigma_N[:, 0, 1]).max(), 1e-8 * scale)
+        self.assertLess(np.abs(Sigma_N[:, 1, 0]).max(), 1e-8 * scale)
         for a, b in zip(qs_steps, steps):
             # 2 n_up against n_up + 1 - N_hh: equal up to the spectral weight outside the mesh
             self.assertAlmostEqual(a.filling, b.filling, delta=1e-4)
