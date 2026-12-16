@@ -13,6 +13,8 @@ Examples
    guide/holstein
    guide/hubbard
    guide/2orb-UJ
+   guide/spin_mixing
+   guide/pairing
 
 DMFT
 ----
