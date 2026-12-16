@@ -581,6 +581,19 @@ TEST(Seed, Models) {
     h_loc_t h_loc;
     std::vector<std::string> operators; // some that data must hold
   };
+  // A U1 block of two orbitals, (d1↑, d2↑, d1↓, d2↓): the orbitals hop within a spin, and a spin flip on each
+  auto ud2 = [] {
+    cmatrix h(4, 4);
+    h()     = 0;
+    h(0, 0) = h(2, 2) = -0.02;
+    h(1, 1) = h(3, 3) = 0.01;
+    h(0, 1) = h(2, 3) = dcomplex(0.03, 0.01);
+    h(0, 2) = dcomplex(0.02, -0.01);
+    h(1, 3) = dcomplex(0.01, 0.02);
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < i; ++j) h(i, j) = std::conj(h(j, i));
+    return h;
+  };
   std::vector<case_t> const cases = {
      {"SIAM", "QS", {{"U1", 0.5}, {"eps1", -0.25}}, {{"imp", m1(0.01)}}, {"n_d", "hop0", "SigmaHartree_d"}},
      {"SIAM", "QSZ", {{"U1", 0.5}, {"eps1", -0.25}, {"B1", 0.01}}, {{"up", m1(0.01)}, {"dn", m1(-0.01)}}, {"n_d", "SZd", "n_d_u", "n_d_d"}},
@@ -592,6 +605,8 @@ TEST(Seed, Models) {
      {"Holstein", "QS", {{"U1", 0.5}, {"eps1", -0.25}, {"omega", 0.1}, {"g1", 0.05}, {"n1", 1}, {"Nph", 4}}, {}, {"n_d", "nph", "displ", "aan"}},
      {"SIAM", "U1", {{"U1", 0.5}, {"eps1", -0.25}, {"B1", 0.01}}, {{"ud", m2(0.01, dcomplex(0.02, 0.01), dcomplex(0.02, -0.01), -0.01)}},
       {"n_d", "A_d_u", "self_d_d", "SZd", "SigmaHartree_d_u_d_d", "SigmaHartree_d_u_d_d_im", "hop0"}},
+     {"2orb-UJ", "U1", {{"U1", 0.5}, {"U2", 0.5}, {"U12", 0.3}, {"J12", 0.1}, {"eps1", -0.4}, {"eps2", -0.4}}, {{"ud", ud2()}},
+      {"n_d1_u", "SZd1", "S_d1S_d2", "A_d2_d", "SigmaHartree_d1_u_d2_d", "SigmaHartree_d1_u_d2_d_im"}},
      {"SIAM", "SPSU2", {{"U1", 0.5}, {"eps1", -0.25}}, {{"nambu", m2(0.01, 0.05, 0.05, -0.01)}},
       {"n_d", "A_d", "Ac_d", "selfc_d", "sigma_d", "SigmaHartree_d", "SigmaHartree_d_dc", "SigmaHartree_dc", "hop0"}},
      {"SIAM", "SPU1", {{"U1", 0.5}, {"eps1", -0.25}, {"B1", 0.01}}, {{"nambu", m2(0.01, 0.05, 0.05, 0.02)}},

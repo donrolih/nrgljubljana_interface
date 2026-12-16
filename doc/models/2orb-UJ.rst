@@ -4,7 +4,8 @@
 =======
 
 The two-orbital Anderson impurity model, each orbital coupled to its own channel, with intra- and inter-orbital
-interactions and a Hund's coupling. Symmetry type ``QS`` (charge and spin).
+interactions and a Hund's coupling. Symmetry types ``QS`` (charge and spin), ``U1`` (charge only: spin mixing) and
+``SPSU2`` (spin only: pairing). The same model in all three; it has no field.
 
 Hamiltonian
 -----------
@@ -41,8 +42,10 @@ Expectation values
 - :math:`\langle n_i^2 \rangle`, ``n_d1^2`` and ``n_d2^2``, orbital occupancies squared
 - :math:`\langle n_1 n_2 \rangle`, ``n_d1n_d2``, charge correlation
 - :math:`\langle \mathbf{S}_1 \cdot \mathbf{S}_2 \rangle`, ``S_d1S_d2``, spin correlation
+- ``U1``: :math:`\langle S_{z,i} \rangle`, ``SZd1`` and ``SZd2``; :math:`\langle n_{i\uparrow} \rangle` and
+  :math:`\langle n_{i\downarrow} \rangle`, ``n_d1_u``, ``n_d1_d``, ``n_d2_u`` and ``n_d2_d``
 
-The last two come from the model's own operators:
+``n_d1n_d2`` and ``S_d1S_d2`` come from the model's own operators:
 
 .. literalinclude:: ../../models/2orb-UJ/modeloperators.m
    :language: mathematica
@@ -51,7 +54,8 @@ The last two come from the model's own operators:
 Block structure
 ---------------
 
-One block ``imp``, 2x2.
+``QS``: one block ``imp``, 2x2 (the orbitals). ``U1``: one block ``ud``, 4x4 (d1↑, d2↑, d1↓, d2↓). ``SPSU2``: one
+block ``nambu``, 4x4, the Nambu spinor (d1↑, d2↑, d1↓†, d2↓†).
 
 Susceptibilities
 ----------------
