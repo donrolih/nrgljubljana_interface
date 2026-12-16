@@ -2574,10 +2574,15 @@ constexpr auto _c2py_doc_member_198 = R"DOC(The hybridization function structure
 constexpr auto _c2py_doc_member_199 = R"DOC(The susceptibility structure object.)DOC";
 constexpr auto _c2py_doc_member_200 = R"DOC(Logarithmic real-frequency mesh.)DOC";
 constexpr auto _c2py_doc_member_201 = R"DOC(The hybridization function on the real-frequency axis.)DOC";
-constexpr auto _c2py_doc_member_202 = R"DOC(The spectral function :math:`A(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_203 = R"DOC(The spectral function :math:`B_l(\omega)` of the auxiliary correlator :math:`F_l(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_204 = R"DOC(The spectral function :math:`B_r(\omega)` of the auxiliary correlator :math:`F_r(\omega)`.)DOC";
-constexpr auto _c2py_doc_member_205 = R"DOC(The spectral function :math:`C(\omega)` of the auxiliary correlator :math:`I(\omega)`.)DOC";
+constexpr auto _c2py_doc_member_202 =
+   R"DOC(The spectral function :math:`A(\omega) = -(G(\omega) - G(\omega)^\dagger)/(2\pi i)`, Hermitian; on the diagonal
+and for a real symmetric G it is :math:`-\mathrm{Im}\, G / \pi`.)DOC";
+constexpr auto _c2py_doc_member_203 = R"DOC(The spectral function :math:`B_l(\omega) = -\mathrm{Im}\, F_l(\omega) / \pi` of the auxiliary correlator
+:math:`F_l`, per element.)DOC";
+constexpr auto _c2py_doc_member_204 = R"DOC(The spectral function :math:`B_r(\omega) = -\mathrm{Im}\, F_r(\omega) / \pi` of the auxiliary correlator
+:math:`F_r`, per element.)DOC";
+constexpr auto _c2py_doc_member_205 = R"DOC(The spectral function :math:`C(\omega) = -(I(\omega) - I(\omega)^\dagger)/(2\pi i)` of the auxiliary
+correlator :math:`I`, Hermitian as A.)DOC";
 constexpr auto _c2py_doc_member_206 = R"DOC(The retarded Green's function :math:`G(\omega)`.)DOC";
 constexpr auto _c2py_doc_member_207 = R"DOC(The auxiliary Green's function :math:`F_l(\omega) = \Sigma(\omega)\, G(\omega)`.)DOC";
 constexpr auto _c2py_doc_member_208 = R"DOC(The auxiliary Green's function :math:`F_r(\omega) = G(\omega)\, \Sigma(\omega)`.)DOC";

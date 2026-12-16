@@ -90,6 +90,12 @@ class test_block_structure(unittest.TestCase):
             self.assertAlmostEqual(occupancy.total, n, delta=2e-2, msg=symtype)
             N = occupancy.matrix[0]
             if symtype == "U1":
+                # A_w is the Hermitian spectral matrix of the complex block, -Im G / π on its diagonal
+                G, A = S.G_w[block].data, S.A_w[block].data
+                np.testing.assert_allclose(A, np.conj(np.transpose(A, (0, 2, 1))), atol=1e-14)
+                np.testing.assert_allclose(A[:, 0, 0].real, -G[:, 0, 0].imag / np.pi, atol=1e-14)
+                np.testing.assert_allclose(A[:, 0, 1], 1j * (G[:, 0, 1] - np.conj(G[:, 1, 0])) / (2 * np.pi), atol=1e-14)
+                self.assertGreater(np.abs(A[:, 0, 1].imag).max(), 1e-3)
                 self.assertAlmostEqual(N[0, 0].real, S.expv["n_d_u"], delta=2e-2, msg=symtype)
                 self.assertAlmostEqual(N[1, 1].real, S.expv["n_d_d"], delta=2e-2, msg=symtype)
             if symtype == "SPU1":

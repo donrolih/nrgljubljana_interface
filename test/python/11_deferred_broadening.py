@@ -39,10 +39,10 @@ class test_deferred_broadening(unittest.TestCase):
         self.assertGreater(max_diff(g, G), 1e-8)
         self.assertEqual(max_diff(S.G_w, g), 0)
         self.assertEqual(max_diff(S.last_result().processed["G"], g), 0)
-        A = g.copy()
+        A = g.copy()  # -(G - G†)/(2πi), up to rounding
         for _, b in A:
-            b.data[:] = -b.data.imag / numpy.pi
-        self.assertEqual(max_diff(S.A_w, A), 0)
+            b.data[:] = 1j * (b.data - numpy.conj(numpy.transpose(b.data, (0, 2, 1)))) / (2 * numpy.pi)
+        self.assertLess(max_diff(S.A_w, A), 1e-14)
         self.assertEqual(max_diff(S.F_l_w, F_l), 0)
         self.assertEqual(max_diff(S.Sigma_w, Sigma), 0)
 

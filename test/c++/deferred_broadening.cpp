@@ -133,10 +133,16 @@ TEST(DeferredBroadening, SolverMethod) {
   EXPECT_BLOCK_GF_NEAR(*S.G_w, G, 0.0);
   EXPECT_BLOCK_GF_NEAR(S.last_result()->processed.at("G"), G, 0.0);
   EXPECT_GT(max_diff(G, G_solve), 1e-8);
-  auto A = G;
-  for (auto &blk : A.data())
-    for (auto &x : blk.data()) x = -x.imag() / std::numbers::pi;
-  EXPECT_BLOCK_GF_NEAR(*S.A_w, A, 0.0);
+  auto A = G; // -(G - G†)/(2πi), up to rounding
+  for (auto &blk : A.data()) {
+    auto &d      = blk.data();
+    auto const x = nda::array<std::complex<double>, 3>(d);
+    auto const c = std::complex<double>{0, 1} / (2 * std::numbers::pi);
+    for (long w = 0; w < d.extent(0); ++w)
+      for (long i = 0; i < d.extent(1); ++i)
+        for (long j = 0; j < d.extent(2); ++j) d(w, i, j) = c * (x(w, i, j) - std::conj(x(w, j, i)));
+  }
+  EXPECT_LT(max_diff(*S.A_w, A), 1e-14);
   EXPECT_BLOCK_GF_NEAR(*S.F_l_w, F_l_solve, 0.0); // others keep their broadening
   EXPECT_BLOCK_GF_NEAR(*S.Sigma_w, Sigma, 0.0);
 

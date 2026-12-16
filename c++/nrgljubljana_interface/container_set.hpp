@@ -27,16 +27,20 @@ namespace nrgljubljana_interface {
   /// Collection of all output containers held by the solver.
   struct container_set {
 
-    /// The spectral function \f$ A(\omega) \f$.
+    /// The spectral function \f$ A(\omega) = -(G(\omega) - G(\omega)^\dagger)/(2\pi i) \f$, Hermitian; on the diagonal
+    /// and for a real symmetric G it is \f$ -\mathrm{Im}\, G / \pi \f$.
     std::optional<g_w_t> A_w;
 
-    /// The spectral function \f$ B_l(\omega) \f$ of the auxiliary correlator \f$ F_l(\omega) \f$.
+    /// The spectral function \f$ B_l(\omega) = -\mathrm{Im}\, F_l(\omega) / \pi \f$ of the auxiliary correlator
+    /// \f$ F_l \f$, per element.
     std::optional<g_w_t> B_l_w;
 
-    /// The spectral function \f$ B_r(\omega) \f$ of the auxiliary correlator \f$ F_r(\omega) \f$.
+    /// The spectral function \f$ B_r(\omega) = -\mathrm{Im}\, F_r(\omega) / \pi \f$ of the auxiliary correlator
+    /// \f$ F_r \f$, per element.
     std::optional<g_w_t> B_r_w;
 
-    /// The spectral function \f$ C(\omega) \f$ of the auxiliary correlator \f$ I(\omega) \f$.
+    /// The spectral function \f$ C(\omega) = -(I(\omega) - I(\omega)^\dagger)/(2\pi i) \f$ of the auxiliary
+    /// correlator \f$ I \f$, Hermitian as A.
     std::optional<g_w_t> C_w;
 
     /// The retarded Green's function \f$ G(\omega) \f$.

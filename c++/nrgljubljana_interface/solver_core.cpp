@@ -264,18 +264,28 @@ namespace nrgljubljana_interface {
     set(chi_NN_w, "chi_NN", chi_struct, provides("chi_NN"));
     set(chi_SS_w, "chi_SS", chi_struct, provides("chi_SS"));
 
-    // Spectral densities -Im X / pi of G, F_l, F_r and I
-    auto const density = [](std::optional<g_w_t> &member, std::optional<g_w_t> const &g) {
+    // Spectral densities: -(X - X†)/(2πi) per frequency for G and I, -Im X / π per element for F_l and F_r
+    auto const density = [](std::optional<g_w_t> &member, std::optional<g_w_t> const &g, bool hermitian) {
       member.reset();
       if (not g) return;
       member = *g;
-      for (auto &b : member->data())
-        for (auto &x : b.data()) x = -x.imag() / std::numbers::pi;
+      for (auto &b : member->data()) {
+        auto &d = b.data();
+        if (hermitian) {
+          auto const x = nda::array<std::complex<double>, 3>(d);
+          auto const c = std::complex<double>{0, 1} / (2 * std::numbers::pi);
+          for (long w = 0; w < d.extent(0); ++w)
+            for (long i = 0; i < d.extent(1); ++i)
+              for (long j = 0; j < d.extent(2); ++j) d(w, i, j) = c * (x(w, i, j) - std::conj(x(w, j, i)));
+        } else {
+          for (auto &x : d) x = -x.imag() / std::numbers::pi;
+        }
+      }
     };
-    density(A_w, G_w);
-    density(B_l_w, F_l_w);
-    density(B_r_w, F_r_w);
-    density(C_w, I_w);
+    density(A_w, G_w, true);
+    density(B_l_w, F_l_w, false);
+    density(B_r_w, F_r_w, false);
+    density(C_w, I_w, true);
 
     Sigma_w.reset();
     if (auto it = r.processed.find("Sigma"); it != r.processed.end()) Sigma_w = it->second;

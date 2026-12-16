@@ -24,6 +24,9 @@ Python bindings. The most notable changes are:
   energy minus μ), so loop scripts pass the model's level as 0 (`"eps1": 0`)
 * The expectation values of the Hartree term of Σ are `SigmaHartree_<orbital>` (`SigmaHartree_<orbital>_<orbital>`
   and its `_im` part for an off-diagonal element; `_u`, `_d` appended in QSZ) instead of `SigmaHartree`
+* `A_w` and `C_w` are the Hermitian spectral matrices -(X - X†)/(2πi) of G and I: unchanged on the diagonal and for a
+  real symmetric G, and the spectral density of each element for a complex block; `B_l_w` and `B_r_w` stay
+  -Im F / π per element
 * A solver, result or checkpoint stored before this release is refused when read
 
 ### Solver
