@@ -161,6 +161,15 @@ TEST(Processing, Hartree) {
 }
 
 // Complex and real bins of one correlator in different twists are refused
+// The mesh check of the broadening, σ = gamma T = 2e-4: a warning for σ/2 < mesh_min < 100 σ only
+TEST(Processing, BroadeningMeshWarning) {
+  auto const warning = [](double mesh_min) { return broadening_mesh_warning(triqs::mesh::refreq_log{mesh_min, 1.0, 1.1}, 1e-3, 0.2); };
+  EXPECT_EQ(warning(5e-5), "");
+  EXPECT_NE(warning(1e-3).find("between gamma T / 2 = 0.0001 and 100 gamma T = 0.02"), std::string::npos) << warning(1e-3);
+  EXPECT_NE(warning(1e-2), "");
+  EXPECT_EQ(warning(3e-2), "");
+}
+
 TEST(Processing, MixedTwists) {
   auto r = result(0.3, false, {{"SH1", 0.2}, {"SH12", 0.3}, {"SH2", -0.1}});
   auto t = result(0.3, true, hartree_values).twists[0];

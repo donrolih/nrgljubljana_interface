@@ -2,6 +2,7 @@
 # Broadening the stored bins again: broaden(result, ...) and S.broaden(...)
 
 import unittest
+import warnings
 
 import numpy
 
@@ -28,6 +29,12 @@ class test_deferred_broadening(unittest.TestCase):
             self.assertEqual(max_diff(broaden(r, name), r.processed[name]), 0, name)
         self.assertGreater(max_diff(broaden(r, "G", alpha=0.6), G), 1e-8)
         self.assertGreater(max_diff(broaden(r, "G", gamma=1.0), G), 1e-8)
+        # The mesh of the solve, mesh_min = 5 gamma T, warns; a mesh below gamma T / 2 does not
+        with self.assertWarnsRegex(UserWarning, "between gamma T / 2"):
+            broaden(r, "G")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            broaden(r, "G", mesh=MeshReFreqLog(eps=1e-5, w_max=1.0, ratio=1.1))
         mesh = MeshReFreqLog(eps=1e-2, w_max=0.5, ratio=1.2)
         self.assertEqual(broaden(r, "G", mesh=mesh)['imp'].mesh, mesh)
         with self.assertRaises(Exception):

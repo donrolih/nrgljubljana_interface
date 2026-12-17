@@ -293,6 +293,9 @@ namespace nrgljubljana_interface {
 
   g_w_t solver_core::broaden(std::string const &correlator, broadening_params_t const &b) {
     if (not result) TRIQS_RUNTIME_ERROR << "broaden: no result; solve first";
+    if (comm.rank() == 0)
+      if (auto const w = broadening_mesh_warning(log_mesh, result->solve_params.T, b.gamma.value_or(result->solve_params.gamma)); not w.empty())
+        std::cerr << "Warning: " << w << "\n";
     try {
       result->processed[correlator] = nrgljubljana_interface::broaden(*result, correlator, b, log_mesh);
     } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << "broaden: " << e.what(); }
@@ -318,6 +321,8 @@ namespace nrgljubljana_interface {
       validate_options(options, correlator_table_);
       if (check_method(sp, options) and comm.rank() == 0)
         std::cerr << "Warning: solve_params.method is deprecated; FDM is the only method and always used\n";
+      if (options.broaden and comm.rank() == 0)
+        if (auto const w = broadening_mesh_warning(log_mesh, sp.T, sp.gamma); not w.empty()) std::cerr << "Warning: " << w << "\n";
     } catch (std::invalid_argument const &e) { TRIQS_RUNTIME_ERROR << e.what(); }
     last_solve_params = sp;
     if (last_solve_params->bandrescale < 0) last_solve_params->bandrescale = constr_params.mesh_max; // on every rank

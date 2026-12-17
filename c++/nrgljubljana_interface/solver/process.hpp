@@ -54,4 +54,14 @@ namespace nrgljubljana_interface {
   g_w_t broaden(result_t const &r, std::string const &correlator, broadening_params_t const &b = {},
                 std::optional<triqs::mesh::refreq_log> const &mesh = {});
 
+  /**
+   * Whether broadening onto the mesh distorts the spectrum near ω = 0: the final convolution of the broadening (with
+   * the derivative of the Fermi function, of width σ = gamma T) weights each mesh point by its cell, and on a
+   * logarithmic mesh the cell of the innermost points spans the gap across ω = 0, of the size of the smallest
+   * frequency. For σ/2 < mesh_min < 100 σ (beyond 100 σ the convolution leaves those points) the innermost points
+   * are overweighted, by up to an order of magnitude, and the integral of the spectrum grows. Returns the warning, or
+   * an empty string if the mesh is safe.
+   */
+  std::string broadening_mesh_warning(triqs::mesh::refreq_log const &mesh, double T, double gamma);
+
 } // namespace nrgljubljana_interface

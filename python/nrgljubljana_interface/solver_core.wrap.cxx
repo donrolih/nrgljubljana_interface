@@ -95,7 +95,9 @@ constexpr auto _c2py_doc_member_2 = R"DOC(Symmetry type (NRGLjubljana symmetry c
 and with a field)).)DOC";
 constexpr auto _c2py_doc_member_3 = R"DOC(New names of blocks, from their default names (QS, ISO: imp; QSZ: up, dn; U1: ud; SPSU2, SPU1: nambu))DOC";
 constexpr auto _c2py_doc_member_4 = R"DOC(Maximum frequency of the logarithmic mesh.)DOC";
-constexpr auto _c2py_doc_member_5 = R"DOC(Minimum frequency of the logarithmic mesh.)DOC";
+constexpr auto _c2py_doc_member_5 = R"DOC(Minimum frequency of the logarithmic mesh. Choose it well below gamma T (mesh_min << T), or above
+100 gamma T: in between, the final step of the broadening overweights the points nearest to ω = 0 (a solve
+that broadens warns).)DOC";
 constexpr auto _c2py_doc_member_6 = R"DOC(Common ratio of the geometric (logarithmic) frequency mesh.)DOC";
 static PyObject *prop_get_dict_0(PyObject *self, void *) {
   auto &self_c = *(((c2py::wrap<_c2py_cls_0> *)self)->_c);
@@ -229,7 +231,8 @@ constexpr auto _c2py_doc_member_11 = R"DOC(Cut-off energy for truncation.)DOC";
 constexpr auto _c2py_doc_member_12 = R"DOC(Minimum number of states to keep at each NRG step.)DOC";
 constexpr auto _c2py_doc_member_13 = R"DOC(Temperature, :math:`k_B T / D`.)DOC";
 constexpr auto _c2py_doc_member_14 = R"DOC(Width of the logarithmic gaussian used for broadening.)DOC";
-constexpr auto _c2py_doc_member_15 = R"DOC(Parameter for the Gaussian convolution step.)DOC";
+constexpr auto _c2py_doc_member_15 =
+   R"DOC(Width of the final convolution step of the broadening (with the derivative of the Fermi function), in units of T.)DOC";
 constexpr auto _c2py_doc_member_16 = R"DOC(Deprecated: FDM is the only method. Accepted values are "" (not set) and "fdm".)DOC";
 constexpr auto _c2py_doc_member_17 =
    R"DOC(Half-width of the NRG energy window [−bandrescale, bandrescale]; set to mesh_max if negative. The window must
@@ -2642,13 +2645,18 @@ static auto const _c2py_fun_18 = c2py::dispatcher_f_kw_t{
                  const std::optional<triqs::mesh::refreq_log> &mesh) { return nrgljubljana_interface::broaden(r, correlator, b, mesh); },
               "r", "correlator", "b"_a = nrgljubljana_interface::broadening_params_t{}, "mesh"_a = std::optional<triqs::mesh::refreq_log>{})};
 
-// hilbert_transform_elementwise
+// broadening_mesh_warning
 static auto const _c2py_fun_19 = c2py::dispatcher_f_kw_t{c2py::cfun(
+   [](const triqs::mesh::refreq_log &mesh, double T, double gamma) { return nrgljubljana_interface::broadening_mesh_warning(mesh, T, gamma); },
+   "mesh", "T", "gamma")};
+
+// hilbert_transform_elementwise
+static auto const _c2py_fun_20 = c2py::dispatcher_f_kw_t{c2py::cfun(
    [](const nrgljubljana_interface::m_w_cvt &gf, std::complex<double> z) { return nrgljubljana_interface::hilbert_transform_elementwise(gf, z); },
    "gf", "z")};
 
 // hilbert_transform_refreq
-static auto const _c2py_fun_20 = c2py::dispatcher_f_kw_t{c2py::cfun(
+static auto const _c2py_fun_21 = c2py::dispatcher_f_kw_t{c2py::cfun(
    [](const nrgljubljana_interface::c_w_cvt &gf, std::complex<double> z) { return nrgljubljana_interface::hilbert_transform_refreq(gf, z); }, "gf",
    "z")};
 
@@ -2664,7 +2672,15 @@ A' + i A'' give the sum of the function of A' and i times the function of A''.
 The mesh defaults to the mesh of the result. Throws std::invalid_argument for a name not in the table (Sigma
 and SigmaHartree are not correlators) and std::runtime_error if the result holds no bins of the correlator.
 )DOC");
-static const auto _c2py_doc_19 = _c2py_fun_19.doc(
+static const auto _c2py_doc_19 = _c2py_fun_19.doc(R"DOC(
+Whether broadening onto the mesh distorts the spectrum near ω = 0: the final convolution of the broadening (with
+the derivative of the Fermi function, of width σ = gamma T) weights each mesh point by its cell, and on a
+logarithmic mesh the cell of the innermost points spans the gap across ω = 0, of the size of the smallest
+frequency. For σ/2 < mesh_min < 100 σ (beyond 100 σ the convolution leaves those points) the innermost points
+are overweighted, by up to an order of magnitude, and the integral of the spectrum grows. Returns the warning, or
+an empty string if the mesh is safe.
+)DOC");
+static const auto _c2py_doc_20 = _c2py_fun_20.doc(
    R"DOC(
 Hilbert transform for refreq objects (matrix, elementwise).
 
@@ -2683,8 +2699,8 @@ Returns
    {{c2py::python_typename<const nrgljubljana_interface::m_w_cvt &>()}, {c2py::python_typename<std::complex<double>>()}},
    {c2py::python_typename<
       nda::basic_array<std::complex<double>, 2, nda::C_layout, 'M', nda::heap_basic<nda::mem::mallocator<nda::mem::AddressSpace::Host>>>>()});
-static const auto _c2py_doc_20 =
-   _c2py_fun_20.doc(R"DOC(
+static const auto _c2py_doc_21 =
+   _c2py_fun_21.doc(R"DOC(
 Hilbert transform for refreq objects (scalar).
 
 Parameters
@@ -2705,8 +2721,9 @@ Returns
 
 static PyMethodDef module_methods[] = {
    {"broaden", (PyCFunction)c2py::pyfkw<_c2py_fun_18>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_18.c_str()},
-   {"hilbert_transform_elementwise", (PyCFunction)c2py::pyfkw<_c2py_fun_19>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_19.c_str()},
-   {"hilbert_transform_refreq", (PyCFunction)c2py::pyfkw<_c2py_fun_20>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_20.c_str()},
+   {"broadening_mesh_warning", (PyCFunction)c2py::pyfkw<_c2py_fun_19>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_19.c_str()},
+   {"hilbert_transform_elementwise", (PyCFunction)c2py::pyfkw<_c2py_fun_20>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_20.c_str()},
+   {"hilbert_transform_refreq", (PyCFunction)c2py::pyfkw<_c2py_fun_21>, METH_VARARGS | METH_KEYWORDS, _c2py_doc_21.c_str()},
    {nullptr, nullptr, 0, nullptr} // Sentinel
 };
 

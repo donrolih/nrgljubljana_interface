@@ -6,7 +6,10 @@
 #include "../nrg/convert.hpp"
 #include "../nrg/kramers_kronig.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <numbers>
+#include <sstream>
 #include <stdexcept>
 
 namespace nrgljubljana_interface {
@@ -156,6 +159,20 @@ namespace nrgljubljana_interface {
     nrg::broadening_t nb{b.alpha.value_or(r.solve_params.alpha), r.solve_params.T, b.gamma.value_or(r.solve_params.gamma)};
     nb.omega0_ratio = b.omega0_ratio;
     return broaden_correlator(r, correlator, nb, mesh ? *mesh : r.mesh);
+  }
+
+  std::string broadening_mesh_warning(triqs::mesh::refreq_log const &mesh, double T, double gamma) {
+    auto const points = nrg::mesh_points(mesh);
+    if (points.empty()) return {};
+    double mesh_min = std::abs(points.front());
+    for (auto const x : points) mesh_min = std::min(mesh_min, std::abs(x));
+    double const sigma = gamma * T;
+    if (not(sigma / 2 < mesh_min and mesh_min < 100 * sigma)) return {};
+    std::ostringstream w;
+    w << "the smallest mesh frequency " << mesh_min << " lies between gamma T / 2 = " << sigma / 2 << " and 100 gamma T = " << 100 * sigma
+      << ", where the broadening overweights the points nearest to omega = 0 (a spurious peak there); choose mesh_min below gamma T / 2"
+      << " (mesh_min << T) or above 100 gamma T";
+    return w.str();
   }
 
 } // namespace nrgljubljana_interface

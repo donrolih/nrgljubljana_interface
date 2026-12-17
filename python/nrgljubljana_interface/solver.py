@@ -28,7 +28,9 @@ solve, and low-level NRG parameters as keyword arguments and importing
 :mod:`triqs.utility.mpi` so that MPI is initialized before the solver runs.
 """
 from .solver_core import SolverCore, ConstrParamsT, SolveParamsT, NrgParamsT, OptionsT, BroadeningParamsT
-from .solver_core import broaden as _broaden
+from .solver_core import broaden as _broaden, broadening_mesh_warning
+
+import warnings
 
 import numpy as np
 
@@ -59,6 +61,10 @@ def broaden(result, correlator, mesh=None, **params_kw):
     -------
     The Green's function of the correlator.
     """
+    w = broadening_mesh_warning(mesh if mesh is not None else result.mesh, result.solve_params.T,
+                                params_kw.get('gamma', result.solve_params.gamma))
+    if w:
+        warnings.warn(w)
     return _broaden(result, correlator, BroadeningParamsT(**params_kw), mesh)
 
 

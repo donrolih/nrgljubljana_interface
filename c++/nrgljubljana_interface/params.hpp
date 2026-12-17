@@ -48,7 +48,9 @@ namespace nrgljubljana_interface {
     /// Maximum frequency of the logarithmic mesh.
     double mesh_max = 10;
 
-    /// Minimum frequency of the logarithmic mesh.
+    /// Minimum frequency of the logarithmic mesh. Choose it well below gamma T (mesh_min << T), or above
+    /// 100 gamma T: in between, the final step of the broadening overweights the points nearest to ω = 0 (a solve
+    /// that broadens warns).
     double mesh_min = 1e-4;
 
     /// Common ratio of the geometric (logarithmic) frequency mesh.
@@ -89,7 +91,7 @@ namespace nrgljubljana_interface {
     /// Width of the logarithmic gaussian used for broadening.
     double alpha = 0.3;
 
-    /// Parameter for the Gaussian convolution step.
+    /// Width of the final convolution step of the broadening (with the derivative of the Fermi function), in units of T.
     double gamma = 0.2;
 
     /// Deprecated: FDM is the only method. Accepted values are "" (not set) and "fdm".
