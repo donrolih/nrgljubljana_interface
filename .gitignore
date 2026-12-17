@@ -9,3 +9,4 @@ build-*
 rok_testing
 .claude
 __pycache__/
+python/nrgljubljana_interface/**/*.log
