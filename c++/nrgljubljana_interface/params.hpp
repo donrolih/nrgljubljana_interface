@@ -113,6 +113,14 @@ namespace nrgljubljana_interface {
     /// h_loc_symmetry_deviation).
     double symmetry_tolerance = 1e-10;
 
+    /// How far the spectral matrices of G and I may depart from Hermiticity, ρ_ij(ω) = conj ρ_ji(ω), relative to their
+    /// largest element, before the solve warns. The departure is an artifact of FDM in NRG Ljubljana, not of the model:
+    /// a truncated solve gives each term of an off-diagonal element of the reduced density matrix, between two kept
+    /// states, the energy of one of them, so in a block with off-diagonal elements the spectral matrix is Hermitian only
+    /// summed over ω (complex runs: imaginary weights on the diagonal; real runs: ρ_ij ≠ ρ_ji). With every state kept
+    /// it vanishes. The solve option symmetrize_spectra takes the Hermitian part.
+    double spectral_hermiticity_tolerance = 1e-4;
+
     /// Model parameters (name to value map, e.g. U1, eps1).
     std::map<std::string, double> model_parameters;
 

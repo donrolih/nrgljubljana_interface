@@ -160,7 +160,43 @@ TEST(Processing, Hartree) {
   } catch (std::runtime_error const &e) { EXPECT_NE(std::string(e.what()).find("SH12_im"), std::string::npos) << e.what(); }
 }
 
-// Complex and real bins of one correlator in different twists are refused
+// The Hermiticity of the spectral matrix of G: 0 for Hermitian weights; G(1, 0) at half the conjugate of G(0, 1)
+// departs by |c| / 4 relative to the largest element 0.5, an imaginary weight on the diagonal by its size relative
+// to the largest element; with symmetrize_spectra the elements are those of the Hermitian part, and the result
+// records the departure before it
+TEST(Processing, SpectralHermiticity) {
+  dcomplex const c{0.3, 0.4}; // |c| = 0.5
+  auto r = result(c, true, hartree_values);
+  process(r);
+  EXPECT_LT(r.spectral_hermiticity_deviation, 1e-15);
+
+  auto s = result(c, true, hartree_values);
+  s.twists[0].spectra["A2-A1"] = bins(0.1, 0.5 * std::conj(c), true);
+  auto t = s;
+  process(s);
+  EXPECT_NEAR(s.spectral_hermiticity_deviation, 0.25, 1e-12);
+  t.options.symmetrize_spectra = true;
+  process(t);
+  EXPECT_NEAR(t.spectral_hermiticity_deviation, 0.25, 1e-12);
+  auto const &G = r.processed.at("G"), &H = t.processed.at("G");
+  for (long k = 0; k < long(r.mesh.size()); ++k) {
+    auto const g = at(G, k, 0, 1) / c; // the function of weight 1 at 0.1
+    EXPECT_COMPLEX_NEAR(at(H, k, 0, 1), 0.75 * c * g, 1e-12);
+    EXPECT_COMPLEX_NEAR(at(H, k, 1, 0), 0.75 * std::conj(c) * g, 1e-12);
+    EXPECT_COMPLEX_NEAR(at(H, k, 0, 0), at(G, k, 0, 0), 1e-12);
+  }
+  EXPECT_BLOCK_GF_NEAR(broaden(t, "G"), t.processed.at("G"), 0.0); // broaden again follows the option of the result
+
+  auto u = result(c, true, hartree_values);
+  u.twists[0].spectra["A1-A1"] = bins(0.1, dcomplex{0.5, 0.05}, true);
+  auto v = u;
+  process(u);
+  EXPECT_NEAR(u.spectral_hermiticity_deviation, 0.05 / std::abs(dcomplex{0.5, 0.05}), 1e-12); // the largest element is |0.5 + 0.05i|
+  v.options.symmetrize_spectra = true;
+  process(v);
+  for (long k = 0; k < long(r.mesh.size()); ++k) EXPECT_COMPLEX_NEAR(at(v.processed.at("G"), k, 0, 0), at(G, k, 0, 0), 1e-12);
+}
+
 // The mesh check of the broadening, σ = gamma T = 2e-4: a warning for σ/2 < mesh_min < 100 σ only
 TEST(Processing, BroadeningMeshWarning) {
   auto const warning = [](double mesh_min) { return broadening_mesh_warning(triqs::mesh::refreq_log{mesh_min, 1.0, 1.1}, 1e-3, 0.2); };
@@ -170,6 +206,7 @@ TEST(Processing, BroadeningMeshWarning) {
   EXPECT_EQ(warning(3e-2), "");
 }
 
+// Complex and real bins of one correlator in different twists are refused
 TEST(Processing, MixedTwists) {
   auto r = result(0.3, false, {{"SH1", 0.2}, {"SH12", 0.3}, {"SH2", -0.1}});
   auto t = result(0.3, true, hartree_values).twists[0];

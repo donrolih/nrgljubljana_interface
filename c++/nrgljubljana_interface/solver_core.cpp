@@ -358,6 +358,13 @@ namespace nrgljubljana_interface {
     try {
       nrgljubljana_interface::process(r);
     } catch (std::exception const &e) { TRIQS_RUNTIME_ERROR << "Processing the results failed: " << e.what(); }
+    if (comm.rank() == 0 and r.spectral_hermiticity_deviation > r.solve_params.spectral_hermiticity_tolerance)
+      std::cerr << "Warning: the spectral matrices of G and I depart from Hermiticity by " << r.spectral_hermiticity_deviation
+                << " of their largest element (spectral_hermiticity_tolerance " << r.solve_params.spectral_hermiticity_tolerance
+                << "). This is an artifact of FDM in NRG Ljubljana in a truncated solve with off-diagonal elements, not of the model;"
+                << (r.options.symmetrize_spectra ? " the solve took the Hermitian part (symmetrize_spectra)."
+                                                 : " the solve option symmetrize_spectra=True takes the Hermitian part.")
+                << "\n";
     if (not options.keep_bins)
       for (auto &t : r.twists) t.spectra.clear();
     fill_containers(r);

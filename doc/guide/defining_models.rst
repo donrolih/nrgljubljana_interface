@@ -176,6 +176,9 @@ may depart from that by ``symmetry_tolerance`` (relative to the largest element 
 only the symmetric part is solved; beyond it the solve is refused, naming the element. The result records both
 deviations (``S.last_result().Gamma_symmetry_deviation``, ``h_loc_symmetry_deviation``).
 
+In a block with off-diagonal elements a truncated solve gives spectral matrices that are Hermitian only up to an
+artifact of FDM; the solve measures it and warns, see :ref:`spectral_hermiticity`.
+
 The occupancy counts a hole component as :math:`1 - N_{hh}` (``S.occupancy()``), and the DMFT loop applies μ with
 :math:`\tau_3`: :math:`-\mu` on a particle, :math:`+\mu` on a hole. :ref:`guide_spin_mixing` and
 :ref:`guide_pairing` solve one example of each.

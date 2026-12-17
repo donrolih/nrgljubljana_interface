@@ -142,6 +142,7 @@ namespace nrgljubljana_interface {
     h5_write(grp, "Gamma_largest_violation", r.Gamma_largest_violation);
     h5_write(grp, "Gamma_symmetry_deviation", r.Gamma_symmetry_deviation);
     h5_write(grp, "h_loc_symmetry_deviation", r.h_loc_symmetry_deviation);
+    h5_write(grp, "spectral_hermiticity_deviation", r.spectral_hermiticity_deviation);
     auto twists = grp.create_group("twists");
     for (std::size_t k = 0; k < r.twists.size(); ++k) write_twist(twists, std::to_string(k), r.twists[k], with_bins);
     h5_write(grp, "expv", r.expv);
@@ -169,6 +170,8 @@ namespace nrgljubljana_interface {
     if (grp.has_key("Gamma_largest_violation")) h5_read(grp, "Gamma_largest_violation", r.Gamma_largest_violation);
     if (grp.has_key("Gamma_symmetry_deviation")) h5_read(grp, "Gamma_symmetry_deviation", r.Gamma_symmetry_deviation);
     if (grp.has_key("h_loc_symmetry_deviation")) h5_read(grp, "h_loc_symmetry_deviation", r.h_loc_symmetry_deviation);
+    r.spectral_hermiticity_deviation = 0;
+    if (grp.has_key("spectral_hermiticity_deviation")) h5_read(grp, "spectral_hermiticity_deviation", r.spectral_hermiticity_deviation);
     auto twists = grp.open_group("twists");
     r.twists.clear();
     for (std::size_t k = 0; twists.has_key(std::to_string(k)); ++k) read_twist(twists, std::to_string(k), r.twists.emplace_back());

@@ -39,7 +39,7 @@ from triqs.utility import mpi
 
 
 # Fields of OptionsT, which Solver.solve takes as keyword arguments next to the solve parameters
-OPTIONS_FIELDS = ('fdm', 'correlators', 'broaden', 'keep_bins', 'energies', 'z', 'keep_workdir')
+OPTIONS_FIELDS = ('fdm', 'correlators', 'broaden', 'keep_bins', 'energies', 'z', 'keep_workdir', 'symmetrize_spectra')
 
 
 def broaden(result, correlator, mesh=None, **params_kw):
@@ -144,7 +144,7 @@ class Solver(SolverCore):
             A solve-parameter object (e.g. a stored ``last_solve_params``), optionally followed by an OptionsT.
         params_kw : dict {'param':value}
             Solve parameters (Lambda, Nz, T, model_parameters, h_loc, ...; see SolveParamsT) and solve options (fdm,
-            correlators, broaden, keep_bins, energies, z, keep_workdir; see OptionsT).
+            correlators, broaden, keep_bins, energies, z, keep_workdir, symmetrize_spectra; see OptionsT).
         """
         sp, options = _solve_arguments(args, params_kw)
         return SolverCore.solve(self, sp, options)

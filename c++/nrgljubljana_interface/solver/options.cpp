@@ -44,6 +44,7 @@ namespace nrgljubljana_interface {
     h5_write(grp, "energies", r.energies);
     h5_write(grp, "z", r.z);
     h5_write(grp, "keep_workdir", r.keep_workdir);
+    h5_write(grp, "symmetrize_spectra", r.symmetrize_spectra);
   }
 
   void h5_read(h5::group g, std::string const &name, options_t &r) {
@@ -56,6 +57,8 @@ namespace nrgljubljana_interface {
     h5_read(grp, "energies", r.energies);
     h5_read(grp, "z", r.z);
     h5_read(grp, "keep_workdir", r.keep_workdir);
+    r.symmetrize_spectra = false; // absent in files written before it existed
+    if (grp.has_key("symmetrize_spectra")) h5_read(grp, "symmetrize_spectra", r.symmetrize_spectra);
   }
 
 } // namespace nrgljubljana_interface

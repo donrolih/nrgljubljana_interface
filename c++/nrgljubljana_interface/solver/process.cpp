@@ -8,9 +8,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
+#include <map>
 #include <numbers>
 #include <sstream>
 #include <stdexcept>
+#include <tuple>
 
 namespace nrgljubljana_interface {
 
@@ -40,14 +43,23 @@ namespace nrgljubljana_interface {
 
     bool is_reserved(std::string const &name) { return name == "Sigma" or name == "SigmaHartree"; }
 
-    // One correlator from the bins of all twists
+    // The correlators whose spectral matrix is Hermitian, ρ_ij(ω) = conj ρ_ji(ω)
+    bool is_hermitian(std::string const &name) { return name == "G" or name == "I"; }
+
+    // One correlator from the bins of all twists. For G and I, *deviation (if given) gets the departure of the
+    // spectral matrix from Hermiticity, and with symmetrize the spectral matrix is replaced by its Hermitian part.
     g_w_t broaden_correlator(result_t const &r, std::string const &name, nrg::broadening_t const &b,
-                             triqs::mesh::refreq_log const &mesh) {
+                             triqs::mesh::refreq_log const &mesh, bool symmetrize = false, double *deviation = nullptr) {
+      using dcomplex    = std::complex<double>;
       auto const points = nrg::mesh_points(mesh);
       auto const &m     = r.correlator_table;
       auto const s      = m.correlator_structure(name);
-      auto g            = zero_gf(mesh, s);
-      for (auto const &entry : m.correlators.at(name)) {
+      auto const &table = m.correlators.at(name);
+
+      // The spectral density of each element, the sign of its entry times the broadened weight A' + i A''
+      std::vector<std::vector<dcomplex>> rho;
+      std::map<std::tuple<std::string, long, long>, std::size_t> index;
+      for (auto const &entry : table) {
         std::vector<nrg::spectrum_bins_t const *> twists;
         for (auto const &t : r.twists) {
           auto const it = t.spectra.find(entry.nrg_name);
@@ -57,28 +69,67 @@ namespace nrgljubljana_interface {
         bool const complex = twists.front()->is_complex;
         for (auto const *t : twists)
           if (t->is_complex != complex) throw std::runtime_error("the bins of " + entry.nrg_name + " are complex in some twists and real in others");
-
-        // The correlator of a weight A: Im = g(A), Re = KK(g(A)); a complex weight A' + i A'' gives
-        // Re = KK(g(A')) - g(A''), Im = g(A') + KK(g(A'')); g(A) is the sign of the entry times A, times -π for a
-        // fermionic correlator
-        bool const fermionic = entry.type == "d" or entry.type == "q";
-        double const factor  = (fermionic ? -std::numbers::pi : 1.0) * entry.sign;
-        auto const g_of      = [&](std::vector<double> density) {
-          for (auto &x : density) x *= factor;
-          return density;
-        };
-        auto const g_re = g_of(nrg::broaden(twists, points, b));
-        auto re         = nrg::kramers_kronig(points, g_re);
-        auto im         = g_re;
+        auto const re = nrg::broaden(twists, points, b);
+        std::vector<dcomplex> d(points.size());
         if (complex) {
-          auto const g_im = g_of(nrg::broaden(twists, points, b, nrg::part_t::imag));
-          auto const kk   = nrg::kramers_kronig(points, g_im);
+          auto const im = nrg::broaden(twists, points, b, nrg::part_t::imag);
+          for (std::size_t k = 0; k < points.size(); ++k) d[k] = double(entry.sign) * dcomplex{re[k], im[k]};
+        } else {
+          for (std::size_t k = 0; k < points.size(); ++k) d[k] = double(entry.sign) * re[k];
+        }
+        index[{entry.element.block, entry.element.i, entry.element.j}] = rho.size();
+        rho.push_back(std::move(d));
+      }
+
+      if (is_hermitian(name) and (deviation or symmetrize)) {
+        double largest = 0, departure = 0;
+        for (auto const &d : rho)
+          for (auto const x : d) largest = std::max(largest, std::abs(x));
+        auto const original = rho;
+        for (std::size_t e = 0; e < table.size(); ++e) {
+          auto const &el = table[e].element;
+          auto const it  = index.find({el.block, el.j, el.i});
+          if (el.i == el.j or it == index.end()) continue;
+          auto const &a = original[e], &t = original[it->second];
           for (std::size_t k = 0; k < points.size(); ++k) {
-            re[k] -= g_im[k];
+            departure = std::max(departure, std::abs(a[k] - std::conj(t[k])) / 2);
+            if (symmetrize) rho[e][k] = (a[k] + std::conj(t[k])) / 2.0;
+          }
+        }
+        // The diagonal: its imaginary part is the departure, and the Hermitian part is real
+        for (std::size_t e = 0; e < table.size(); ++e) {
+          if (table[e].element.i != table[e].element.j) continue;
+          for (std::size_t k = 0; k < points.size(); ++k) {
+            departure = std::max(departure, std::abs(original[e][k].imag()));
+            if (symmetrize) rho[e][k] = original[e][k].real();
+          }
+        }
+        if (deviation) *deviation = std::max(*deviation, largest > 0 ? departure / largest : 0.0);
+      }
+
+      // The correlator of a density ρ = A' + i A'' (times f = -π for a fermionic correlator, 1 otherwise):
+      // Re = KK(f A') - f A'', Im = f A' + KK(f A'')
+      auto g = zero_gf(mesh, s);
+      for (std::size_t e = 0; e < table.size(); ++e) {
+        auto const &entry    = table[e];
+        bool const fermionic = entry.type == "d" or entry.type == "q";
+        double const f       = fermionic ? -std::numbers::pi : 1.0;
+        std::vector<double> d_re(points.size()), d_im(points.size());
+        bool imaginary = false;
+        for (std::size_t k = 0; k < points.size(); ++k) {
+          d_re[k] = f * rho[e][k].real();
+          d_im[k] = f * rho[e][k].imag();
+          imaginary |= d_im[k] != 0;
+        }
+        auto re = nrg::kramers_kronig(points, d_re);
+        auto im = d_re;
+        if (imaginary) {
+          auto const kk = nrg::kramers_kronig(points, d_im);
+          for (std::size_t k = 0; k < points.size(); ++k) {
+            re[k] -= d_im[k];
             im[k] += kk[k];
           }
         }
-
         auto &gb = g[block_index(s, entry.element.block)];
         nrg::from_table({points, re}, gb, entry.element.i, entry.element.j, nrg::part_t::real);
         nrg::from_table({points, im}, gb, entry.element.i, entry.element.j, nrg::part_t::imag);
@@ -122,12 +173,13 @@ namespace nrgljubljana_interface {
     r.expv  = twist_average(r.twists, &twist_result_t::customfdm);
     r.tdfdm = twist_average(r.twists, &twist_result_t::tdfdm);
     r.processed.clear();
+    r.spectral_hermiticity_deviation = 0;
     if (not r.options.broaden or r.twists.empty()) return;
 
     nrg::broadening_t const b{r.solve_params.alpha, r.solve_params.T, r.solve_params.gamma};
     for (auto const &name : selected_correlators(r.options, r.correlator_table)) {
       if (is_reserved(name)) throw std::invalid_argument("correlator name " + name + " is reserved");
-      r.processed[name] = broaden_correlator(r, name, b, r.mesh);
+      r.processed[name] = broaden_correlator(r, name, b, r.mesh, r.options.symmetrize_spectra, &r.spectral_hermiticity_deviation);
     }
 
     for (auto const *name : gf_correlators)
@@ -158,7 +210,7 @@ namespace nrgljubljana_interface {
 
     nrg::broadening_t nb{b.alpha.value_or(r.solve_params.alpha), r.solve_params.T, b.gamma.value_or(r.solve_params.gamma)};
     nb.omega0_ratio = b.omega0_ratio;
-    return broaden_correlator(r, correlator, nb, mesh ? *mesh : r.mesh);
+    return broaden_correlator(r, correlator, nb, mesh ? *mesh : r.mesh, r.options.symmetrize_spectra);
   }
 
   std::string broadening_mesh_warning(triqs::mesh::refreq_log const &mesh, double T, double gamma) {

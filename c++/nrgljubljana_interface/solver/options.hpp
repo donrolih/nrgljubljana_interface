@@ -37,6 +37,13 @@ namespace nrgljubljana_interface {
     /// Keep the working directory after the solve
     bool keep_workdir = false;
 
+    /// Take the Hermitian part (ρ + ρ†)/2 of the spectral matrices of G and I before the Kramers-Kronig transform. It
+    /// removes the departure from Hermiticity that FDM leaves in a truncated solve (see
+    /// solve_params_t::spectral_hermiticity_tolerance): each such term then counts half at the energy of either kept
+    /// state, an assignment no more exact than FDM's own, but with the symmetry of the exact spectral matrix. The
+    /// deviation the result records is the one before it.
+    bool symmetrize_spectra = false;
+
     bool operator==(options_t const &) const = default;
   };
 

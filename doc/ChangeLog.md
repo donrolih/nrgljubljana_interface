@@ -49,6 +49,10 @@ Python bindings. The most notable changes are:
   as for a BCS bath. Hermiticity of `h_loc`, and spin symmetry in SPSU2, are checked to `symmetry_tolerance`; the
   result records `Gamma_symmetry_deviation`, `h_loc_symmetry_deviation` and, per twist, `anomalous_coupling`
 * Γ that mixes bath-coupled orbitals in QS is solved on a chain with the same mixing
+* In a block with off-diagonal elements a truncated solve breaks the Hermiticity of the spectral matrices of G and I
+  at each frequency (an artifact of FDM's energy assignment): `spectral_hermiticity_deviation` in the result, a warning
+  above `spectral_hermiticity_tolerance`, and the opt-in solve option `symmetrize_spectra` for the Hermitian part
+* A warning when the smallest mesh frequency lies where the broadening overweights the points nearest to ω = 0
 * The shipped `SIAM` with a field `B1` also in U1 and SPU1 (`B1` is required there, as in QSZ); `2orb-UJ` in U1 and
   SPSU2
 * `Solver(..., mpi=False)` makes no MPI calls, so that different ranks can solve different problems

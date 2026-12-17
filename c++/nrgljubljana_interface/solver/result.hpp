@@ -110,6 +110,11 @@ namespace nrgljubljana_interface {
     /// element of its block; below symmetry_tolerance the Hamiltonian has the symmetric part
     double h_loc_symmetry_deviation = 0;
 
+    /// The largest departure of the spectral matrices of G and I from Hermiticity, max |ρ_ij(ω) - conj ρ_ji(ω)| / 2
+    /// over the blocks, elements and frequencies, relative to the largest |ρ_ij(ω)| (an artifact of FDM, see
+    /// solve_params_t::spectral_hermiticity_tolerance); measured before symmetrize_spectra, 0 for blocks of one element
+    double spectral_hermiticity_deviation = 0;
+
     /// FDM expectation values, averaged over the twists
     std::map<std::string, double> expv;
 
