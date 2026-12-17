@@ -8,7 +8,7 @@ e_f = -U/2.0 # particle-hole symmetric case
 T = 1e-5
 
 # Set up the Solver
-S = Solver(model = "SIAM", symtype = "QS", mesh_max = 2.0, mesh_min = 1e-5, mesh_ratio = 1.01)
+S = Solver(model = "SIAM", symtype = "QS", mesh_max = 2.0, mesh_min = 1e-7, mesh_ratio = 1.01)
 
 # Solve Parameters
 sp = { "T": T, "Lambda": 2.0, "Nz": 4, "Tmin": 1e-6, "keep": 2000, "keepenergy": 10.0, "bandrescale": 1.0 }

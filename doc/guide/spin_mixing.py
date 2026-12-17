@@ -11,7 +11,7 @@ eps = -U / 2
 B = 0.01
 T = 1e-5
 solve_params = dict(T=T, Lambda=3.0, Nz=4, Tmin=T / 10, keep=2000, keepenergy=10.0)
-mesh = dict(mesh_max=2.0, mesh_min=1e-5, mesh_ratio=1.02)
+mesh = dict(mesh_max=2.0, mesh_min=1e-7, mesh_ratio=1.02)
 
 # Field along x: B S_x = (B/2) (d_up^dagger d_dn + h.c.), the off-diagonal of h_loc
 S = Solver(model="SIAM", symtype="U1", **mesh)

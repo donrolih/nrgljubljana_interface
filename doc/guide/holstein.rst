@@ -25,7 +25,7 @@ Here is the python :download:`script <holstein.py>`:
 
 .. literalinclude:: holstein.py
 
-Running this script takes about three hours on eight cores and generates an HDF5 archive file called :file:`holstein_solution.h5`.
+Running this script takes about a minute on eight cores and generates an HDF5 archive file called :file:`holstein_solution.h5`.
 Let us plot the spectral function:
 
 .. plot:: guide/holstein_plot.py

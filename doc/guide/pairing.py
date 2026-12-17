@@ -24,7 +24,7 @@ def bcs_hybridization(S, Gamma):
     S.Delta_w['nambu'].data[:] = -1j * G
 
 
-S = Solver(model="SIAM", symtype="SPSU2", mesh_max=D, mesh_min=1e-4, mesh_ratio=1.02)
+S = Solver(model="SIAM", symtype="SPSU2", mesh_max=D, mesh_min=1e-7, mesh_ratio=1.02)
 with HDFArchive("pairing_solution.h5", 'w') as arch:
     arch["Gammas"] = np.array(Gammas)
     arch["gap"] = gap

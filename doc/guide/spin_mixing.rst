@@ -35,5 +35,4 @@ resonance into two peaks at about :math:`\pm B`; in ``U1`` they appear in the di
    :include-source:
    :scale: 100
 
-The two routes agree to rounding, since NRG keeps the same states in both. The narrow rise at
-:math:`|\omega| \lesssim 2T` is an artifact of the broadening at the temperature, as in :ref:`aim`.
+The two routes agree to rounding, since NRG keeps the same states in both.

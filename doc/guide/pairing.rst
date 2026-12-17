@@ -25,7 +25,7 @@ the ground state is a singlet. At the transition :math:`E_b` crosses zero, and t
 
 .. literalinclude:: pairing.py
 
-It runs in about 12 minutes on eight cores and writes :file:`pairing_solution.h5`. The pair amplitude is read from
+It runs in about 15 minutes on eight cores and writes :file:`pairing_solution.h5`. The pair amplitude is read from
 the anomalous Hartree term, ``SigmaHartree_d_dc`` = :math:`U \langle d_\downarrow d_\uparrow \rangle`. The plot
 shows the spectral function of the particle, :math:`A_{11}`, with the bound state inside the gap (a δ peak,
 broadened as the bins are), and the bound-state energy, signed by the pair amplitude, against Γ:

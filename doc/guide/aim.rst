@@ -26,7 +26,7 @@ the python :download:`script <aim.py>`:
 
 .. literalinclude:: aim.py
 
-Running this script takes about half an hour on eight cores and generates an
+Running this script takes about a minute on eight cores and generates an
 HDF5 archive file called :file:`aim_solution.h5`. This file contains
 the impurity spectral function, Green's function, self-energy, the expectation values of local variables, here
 :math:`\langle n \rangle` and :math:`\langle n^2 \rangle`, and the result object of the solve. Let us plot

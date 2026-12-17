@@ -11,7 +11,7 @@ n1 = 1                   # n1 in g1*(a+a^dag)*(n-n1)
 Nph = 10                 # phonon cutoff
 
 # Set up the Solver
-S = Solver(model = "Holstein", symtype = "QS", mesh_max = 2.0, mesh_min = 1e-5, mesh_ratio = 1.01)
+S = Solver(model = "Holstein", symtype = "QS", mesh_max = 2.0, mesh_min = 1e-7, mesh_ratio = 1.01)
 
 # Solve Parameters
 sp = { "T": T, "Lambda": 2.0, "Nz": 4, "Tmin": 1e-6, "keep": 1000, "keepenergy": 10.0, "bandrescale": 1.0 }
