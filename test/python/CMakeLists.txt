@@ -5,7 +5,7 @@ foreach(file ${all_h5_ref_files})
 endforeach()
 
 # List of all tests, by CTest label: unit (no NRG run), solver (short NRG runs), long (manual)
-set(unit_tests 9_hilbert_transform 12_dmft_functions)
+set(unit_tests 9_hilbert_transform 12_dmft_functions 27_struktura_lattice)
 set(solver_tests 1_SIAM_QS 2_SIAM_QSZ 3_2orb-UJ_QS 4_mesh_max=10 5_bandrescale 6_solver_h5io
   7_solve_twice 8_solve_last 10_options_and_result 11_deferred_broadening 13_dmft_loop 14_dmft_hubbard_short 15_library_route 16_separate_calls
   17_SIAM_ISO 18_Holstein 19_block_structure 20_dmft_nambu 21_orbital_mixing 22_siam_field 23_2orb_uj_u1 24_perl_routes 25_matrix_blocks 26_spectral_hermiticity)
@@ -24,6 +24,14 @@ foreach(test ${all_tests})
     ${SANITIZER_RT_PRELOAD}
   )
 endforeach()
+
+# The struktura lattice needs struktura (optional): its installation prefix, from STRUKTURA_ROOT (the struktura
+# module sets it) or -DSTRUKTURA_ROOT=...; without it the test is skipped
+set(STRUKTURA_ROOT "$ENV{STRUKTURA_ROOT}" CACHE PATH "Installation prefix of struktura, for the test of the struktura lattice")
+if(STRUKTURA_ROOT)
+  set_property(TEST Py_27_struktura_lattice APPEND PROPERTY ENVIRONMENT_MODIFICATION "PYTHONPATH=path_list_append:${STRUKTURA_ROOT}")
+endif()
+set_property(TEST Py_27_struktura_lattice PROPERTY SKIP_RETURN_CODE 77)
 
 foreach(label unit solver long)
   foreach(test ${${label}_tests})

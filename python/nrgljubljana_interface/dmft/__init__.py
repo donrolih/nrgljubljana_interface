@@ -8,8 +8,8 @@ keyword-argument constructors for :class:`MuControl`, :class:`Convergence` and :
   ``hybridization_from_Gamma``
 - Self-energy: ``Sigma_IFG``, ``Sigma_FG``, ``impurity_gf``
 - Measurements: ``occupancy``, ``spectral_weight``, ``spectral_distance``
-- Lattices: :class:`BetheLattice`, :class:`TabulatedLattice`, :class:`CallableLattice`, and ``hilbert_transform`` of a
-  tabulated DOS
+- Lattices: :class:`BetheLattice`, :class:`TabulatedLattice`, :class:`CallableLattice`, :class:`StrukturaLattice`
+  (with the optional struktura), and ``hilbert_transform`` of a tabulated DOS
 - Loop controls: :class:`LinearMixer`, :class:`BroydenMixer`, :class:`MuControl`, :class:`Convergence`
 - The loop: :class:`DMFTLoop`
 
@@ -28,6 +28,7 @@ from ._dmft import MixInputT, MixReportT, MixResultT, HybridizationMixT, Broyden
 from ._dmft import ConvergenceParamsT, ConvergenceInputT, ConvergenceResultT, LoopParamsT, StepResultT
 from ._dmft import BetheLatticeT as BetheLattice, TabulatedLatticeT as TabulatedLattice, CallableLatticeT as CallableLattice
 from ._dmft import LinearMixer, BroydenMixer as _BroydenMixer
+from ._struktura_lattice import StrukturaLattice
 from ._dmft import MuControlT as _MuControlT, ConvergenceT as _ConvergenceT, PyDmftLoop as _DmftLoop
 
 # Fields of LoopParamsT other than the solve parameters and the options
@@ -103,7 +104,7 @@ class DMFTLoop(_DmftLoop):
 
 __all__ = ['spectral_part', 'causal_projection', 'rebuild_hermitian_part', 'high_frequency_limit', 'hybridization_from_Gamma',
            'Sigma_IFG', 'Sigma_FG', 'impurity_gf', 'occupancy', 'spectral_weight', 'spectral_distance', 'hilbert_transform',
-           'BetheLattice', 'TabulatedLattice', 'CallableLattice', 'DosT', 'LinearMixer', 'BroydenMixer', 'BroydenParamsT', 'MuControl',
+           'BetheLattice', 'TabulatedLattice', 'CallableLattice', 'StrukturaLattice', 'DosT', 'LinearMixer', 'BroydenMixer', 'BroydenParamsT', 'MuControl',
            'Convergence', 'DMFTLoop', 'CausalityReportT', 'OccupancyT', 'DistanceT', 'MixInputT', 'MixReportT', 'MixResultT', 'HybridizationMixT',
            'MuControlParamsT', 'MuInputT', 'MuReportT', 'MuResultT', 'ConvergenceParamsT', 'ConvergenceInputT',
            'ConvergenceResultT', 'LoopParamsT', 'StepResultT']
