@@ -76,7 +76,8 @@ struktura they are skipped.
 Limits:
 
 - A result that struktura does not accept within its error budget is an error, which names μ. This happens on the
-  square lattice with a next-nearest-neighbour hopping when Im Σ is small.
+  square lattice with a next-nearest-neighbour hopping when Im Σ is small; :ref:`guide_square_tprime` explains why,
+  the settings, and a closed form for that lattice.
 - Discrete poles of Δ, as in a gapped lattice, are not detected; do not use it for such a lattice.
 - Blocks with holes (``nambu``) are not supported.
 

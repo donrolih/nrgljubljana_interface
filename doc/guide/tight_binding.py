@@ -30,7 +30,7 @@ mu_control = MuControl(goal=goal, maxdx=0.05, under=1.0)
 convergence = Convergence(eps=1e-5, window=3, min_iter=5, max_iter=40)
 loop = DMFTLoop(S, lattice, mixer, convergence, mu_control=mu_control,
                 Gamma_floor=1e-6, Sigma_floor=1e-12, run_dir="run",
-                T=T, Lambda=3.0, Nz=4, Tmin=1e-4, keep=2000, keepmin=200, keepenergy=8.0,
+                T=T, Lambda=3.0, Nz=4, Tmin=1e-4, keep=8000, keepmin=200, keepenergy=12.0,
                 model_parameters={"U1": U, "eps1": 0})
 
 # Start from the Hartree self-energy, or continue an interrupted run

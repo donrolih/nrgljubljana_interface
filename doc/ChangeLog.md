@@ -79,7 +79,8 @@ Python bindings. The most notable changes are:
   shipped model; the guide scripts rewritten on the models and the DMFT layer
 * The blocks of every symmetry type, spin mixing and pairing in `defining_models`; two guide examples, a transverse
   magnetic field (U1) and a magnetic impurity on a BCS superconductor (SPSU2, Yu-Shiba-Rusinov states)
-* A guide example of DMFT for a tight-binding model, the Hubbard model on the square lattice
+* Two guide examples of DMFT for a tight-binding model, the Hubbard model on the square lattice: the lattice from
+  struktura, and with t′ in closed form, with an explanation of struktura's settings
 * `adding_models` and the template files of the guide removed
 
 

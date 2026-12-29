@@ -43,4 +43,4 @@ lattice, and the self-energy:
 The spectral function has a lower and an upper Hubbard band and between them a quasiparticle band. The bare density of
 states has a logarithmic van Hove singularity at the band centre, :math:`\epsilon = 0`. With the interaction it lies
 where :math:`\omega + \mu - \mathrm{Re}\,\Sigma(\omega) = 0`, here just above the Fermi level, at
-:math:`\omega \approx 0.026`, and is rounded by :math:`\mathrm{Im}\,\Sigma`.
+:math:`\omega \approx 0.025`, and is rounded by :math:`\mathrm{Im}\,\Sigma`.
