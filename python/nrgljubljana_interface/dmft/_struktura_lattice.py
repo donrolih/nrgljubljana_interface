@@ -34,10 +34,6 @@ def _commit(st):
         return "commit unknown"
 
 
-def _matmul(a, b):
-    return np.einsum("wij,wjk->wik", a, b)
-
-
 class StrukturaLattice(CallableLatticeT):
     """
     The lattice of a struktura model, for the DMFT functions and :class:`DMFTLoop`.
@@ -61,36 +57,35 @@ class StrukturaLattice(CallableLatticeT):
     threads : int, optional
         Threads of struktura's worker pool (0: STRUKTURA_NUM_THREADS, else all cores).
     **controls
-        Further controls of ``struktura.dmft_step`` (``preset``, ``rtol``, ``max_evaluations``, ``timeout_seconds``,
-        ...).
+        Further controls of ``struktura.gloc`` (``rtol``, ``atol``, ``method``, ``max_evaluations``,
+        ``timeout_seconds``, ...); the evaluations and the time are limits per frequency.
 
     Notes
     -----
-    The moments are G0 = G_loc and G1 = Δ G0, with struktura's Δ in its ``klm`` convention, which includes the local
-    level ⟨h⟩ as this package's Δ does; the on-site energy is struktura's bare local level. The μ search uses G_loc
-    alone, without the bath. A result struktura does not accept within its error budget is an error. Discrete poles
-    of Δ (a gapped lattice) are not searched for. Blocks with hole components (Nambu) are not supported yet.
+    Only G_loc is taken from struktura for a given Σ: the moments are G0 = G_loc and G1 = ζ G0 − 1 with
+    ζ = ω + μ − Σ, which holds for any lattice with a local Σ, so Δ = ζ − G0⁻¹. The on-site energy ⟨h⟩ is struktura's
+    bare local level. A result struktura does not accept within its error budget is an error. Discrete poles of Δ (a
+    gapped lattice) are not searched for. Blocks with hole components (Nambu) are not supported yet.
     """
 
     def __init__(self, model, Sigma, *, T, blocks=None, name=None, threads=0, **controls):
         st, sst = _import_struktura()
-        for key in ("convention", "compute_state", "n_target", "mu0", "context", "nambu"):
+        for key in ("frequency", "mu", "axis", "strict", "context", "embedding", "comm"):
             if key in controls:
                 raise ValueError(f"StrukturaLattice sets {key} itself")
-        controls.setdefault("split_poles", False)
-        controls.setdefault("strict", True)
         self._st, self._sst = st, sst
         self._model, self._T, self._blocks, self._controls = model, float(T), blocks, controls
         self._context = st.Context(threads=threads)
-        self._is_dos = isinstance(model, st.DOSModel)
 
-        # The bare level and the embedding from one call with a probe Σ = −i on the mesh
+        # The bare level and the embedding, from one lattice step of struktura with a strongly damped probe Σ = −i
         probe = Sigma.copy()
         for _, g in probe:
             g.data[...] = -1j * np.eye(g.target_shape[0])
-        G, _, info = self._call(probe, 0.0)
-        self._embedding = () if self._is_dos else list(info.embedding)
+        G, _, info = sst.self_consistency(model, probe, blocks=blocks, T=self._T, mu0=0.0, compute_state=False,
+                                          split_poles=False, strict=True, context=self._context)
+        self._embedding = () if isinstance(model, st.DOSModel) else list(info.embedding)
         onsite = [np.asarray(info.h_loc[bn], dtype=complex) for bn, _ in probe]
+        self._local_gf(probe, 0.0)  # an unknown control is an error here, not in the loop
 
         digest = hashlib.sha256()
         for h in onsite:
@@ -102,26 +97,20 @@ class StrukturaLattice(CallableLatticeT):
 
         CallableLatticeT.__init__(self, self._moments, onsite, local_gf=self._local_gf, description=description)
 
-    def _call(self, Sigma, mu):
-        G, Delta, info = self._sst.self_consistency(self._model, Sigma, blocks=self._blocks, T=self._T, mu0=mu,
-                                                    convention="klm", compute_state=False, context=self._context,
-                                                    **self._controls)
-        if G is None or not info.accepted:
-            raise RuntimeError(f"struktura did not accept the lattice step at mu = {mu}: "
-                               f"{info.diagnostics.get('status', 'unresolved')}")
-        return G, Delta, info
-
-    def _moments(self, Sigma, mu):
-        G, Delta, _ = self._call(Sigma, mu)
-        G1 = G.copy()
-        for bn, g in G:
-            G1[bn].data[...] = _matmul(Delta[bn].data, g.data)
-        return G, G1
-
     def _local_gf(self, Sigma, mu):
         source = self._sst.from_triqs(Sigma, model=self._model, blocks=self._blocks, T=self._T)
-        result = self._st.dmft_step(self._model, source, T=self._T, mu=mu, embedding=self._embedding, impurities=(),
-                                    compute_state=False, context=self._context, **self._controls)
-        if result.green is None or not result.accepted:
-            raise RuntimeError(f"struktura did not accept G_loc at mu = {mu}")
-        return self._sst.to_triqs(result.green, Sigma, model=self._model, blocks=self._blocks, project_blocks=True)
+        try:
+            result = self._st.gloc(self._model, source, mu=mu, embedding=self._embedding, strict=True,
+                                   context=self._context, **self._controls)
+        except self._st.AccuracyError as error:
+            raise RuntimeError(f"struktura did not reach the accuracy of G_loc at mu = {mu}: {error}") from error
+        return self._sst.to_triqs(result, Sigma, model=self._model, blocks=self._blocks, project_blocks=True)
+
+    def _moments(self, Sigma, mu):
+        G0 = self._local_gf(Sigma, mu)
+        G1 = G0.copy()
+        w = np.asarray(Sigma.mesh.values())
+        for bn, g in G0:
+            one = np.eye(g.target_shape[0])
+            G1[bn].data[...] = ((w + mu)[:, None, None] * one - Sigma[bn].data) @ g.data - one
+        return G0, G1
