@@ -42,6 +42,43 @@ mu)`` returns the local Green's function and the hybridization :math:`\Delta = G
   ``TabulatedLattice.read_dos("DOS.dat")``, one for all orbitals or one per element; normalized to one.
 - ``CallableLattice(moments, onsite_energy, local_gf=None, description="callable")``: a lattice written in Python;
   ``moments(Sigma, mu)`` returns ``(G0, G1)``. The description identifies the lattice when a run is resumed.
+- ``StrukturaLattice(model, Sigma, T=...)``: a tight-binding, Wannier90 or DOS model of struktura, see below.
+
+.. _dmft_struktura:
+
+Lattices from struktura
+-----------------------
+
+`struktura <https://github.com/rokzitko/struktura>`_ computes the local Green's function of tight-binding models (from
+hoppings or Wannier90 files) and of densities of states, with a matrix self-energy and a controlled error.
+``StrukturaLattice`` makes such a model a lattice of this package; :ref:`guide_tight_binding` is a complete example.
+
+.. code-block:: python
+
+   lattice = StrukturaLattice(model, S.Sigma_w, T=T, blocks=None, name=None, threads=0, **controls)
+
+- ``Sigma`` gives the blocks and the mesh; its values are not used.
+- ``blocks`` assigns the orbitals of the model to each block, ``{"imp": [0, 1]}``; by default the correlated orbitals
+  in order.
+- ``threads`` is the number of threads of struktura; by default ``STRUKTURA_NUM_THREADS``, or else all cores.
+- ``controls`` are arguments of ``struktura.gloc``, such as ``rtol``, ``max_evaluations`` and ``timeout_seconds``; the
+  evaluations and the time are limits per frequency.
+
+The hybridization is :math:`\Delta = z - G_{loc}^{-1}` with :math:`z = \omega + \mu - \Sigma`, as for the other
+lattices: its high-frequency limit is the on-site energy ⟨h⟩, here the local level of the model.
+
+Struktura is optional: it is imported when a ``StrukturaLattice`` is made, and nothing else needs it. Build it with its
+Python module against the Python and the TRIQS of this package (its own documentation describes the installation), and
+put it on ``PYTHONPATH``. The adapter is tested with struktura's commit ``95baea0``; its interface may still change
+before its version 1.0. For the tests of the adapter, configure this package with ``-DSTRUKTURA_ROOT=<prefix>``; without
+struktura they are skipped.
+
+Limits:
+
+- A result that struktura does not accept within its error budget is an error, which names μ. This happens on the
+  square lattice with a next-nearest-neighbour hopping when Im Σ is small.
+- Discrete poles of Δ, as in a gapped lattice, are not detected; do not use it for such a lattice.
+- Blocks with holes (``nambu``) are not supported.
 
 The loop
 --------

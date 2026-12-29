@@ -12,6 +12,7 @@ Examples
    guide/aim
    guide/holstein
    guide/hubbard
+   guide/tight_binding
    guide/2orb-UJ
    guide/spin_mixing
    guide/pairing

@@ -61,6 +61,7 @@ Python bindings. The most notable changes are:
 * Causal projection of Δ and Σ, the self-energy from the auxiliary correlators (`Sigma_IFG`, `Sigma_FG`),
   `impurity_gf`, `occupancy`, `spectral_weight`, `spectral_distance`, `hilbert_transform`
 * Lattices: `BetheLattice`, `TabulatedLattice`, `CallableLattice`
+* `StrukturaLattice`: tight-binding, Wannier90 and DOS models with a matrix Σ from the optional package struktura
 * Mixing of Γ = −Im Δ: `LinearMixer`, `BroydenMixer`; chemical-potential control `MuControl`; `Convergence`
 * `DMFTLoop`: the loop driver, with `stats.dat`, a checkpoint and history in HDF5, and `resume`; under MPI
 * Blocks `ud` and `nambu` in the lattices, the occupancy and the loop: μ enters with τ₃ (−μ on a particle, +μ on a
@@ -78,6 +79,7 @@ Python bindings. The most notable changes are:
   shipped model; the guide scripts rewritten on the models and the DMFT layer
 * The blocks of every symmetry type, spin mixing and pairing in `defining_models`; two guide examples, a transverse
   magnetic field (U1) and a magnetic impurity on a BCS superconductor (SPSU2, Yu-Shiba-Rusinov states)
+* A guide example of DMFT for a tight-binding model, the Hubbard model on the square lattice
 * `adding_models` and the template files of the guide removed
 
 
