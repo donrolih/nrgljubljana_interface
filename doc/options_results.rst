@@ -32,6 +32,23 @@ Solve options and results
 - **Independent solvers**: ``Solver(..., mpi=False)`` makes no MPI calls and solves all twists itself, so that
   different MPI ranks can solve different problems at the same time.
 
+.. _density_interpolation:
+
+Interpolation of Γ in the discretization
+----------------------------------------
+
+The Wilson chain is made of integrals of Γ over energy intervals, for which Γ is interpolated between its mesh points.
+``S.set_nrg_params(density_interpolation=...)`` chooses how:
+
+- ``steffen``, a monotone cubic: for a smooth Γ more accurate, the more so the finer the mesh;
+- ``linear``: about as accurate at sharp band edges, on a coarse mesh slightly more;
+- ``auto``, the default: ``linear`` for SPSU2, ``steffen`` for the other symmetry types.
+
+In SPSU2 the chain must be the same for both spins. They are computed from Γ at ω and at −ω, and with ``steffen`` the two
+differ by the error of a numerical integral, which grows along the chain. Although far below any other error, with pairing
+it often exceeds what NRG Ljubljana accepts, and the solve stops with "violates Hermiticity, pairing antisymmetry, or
+symtype=SPSU2". ``S.last_result().nrg_params.density_interpolation`` is the interpolation used.
+
 .. _spectral_hermiticity:
 
 Hermiticity of the spectral matrices: an artifact of FDM

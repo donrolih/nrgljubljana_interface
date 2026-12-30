@@ -389,17 +389,20 @@ TEST(Discretize, SideCoupledOrbital) {
 
 TEST(Discretize, NambuOfANormalBath) {
   // A normal bath in a Nambu block: the particle is the chain of spin up, the hole that of spin down, mirrored and in
-  // the nambu gauge. SPSU2 without a field, SPU1 with one.
-  auto const qs = [](double eps) {
+  // the nambu gauge, with Γ interpolated alike. SPSU2 without a field, SPU1 with one.
+  auto const qs = [](double eps, std::string const &symtype) {
     auto Q    = make_solver("SIAM", "QS");
     Q.Delta_w = bath(Q.blocks(), m1(eps));
+    nrg_params_t np;
+    np.density_interpolation = resolved_interpolation("auto", symtype);
+    Q.set_nrg_params(np);
     return Q.discretize(chain_params());
   };
   for (auto const &[symtype, up, dn] : {std::tuple{"SPSU2", -0.2, -0.2}, std::tuple{"SPU1", -0.2, -0.1}}) {
     auto S    = make_solver("SIAM", symtype);
     S.Delta_w = bath(S.blocks(), nambu(m1(up), m1(dn), m1(0)));
     auto const chains = S.discretize(chain_params());
-    auto const u = qs(up), d = qs(dn);
+    auto const u = qs(up, symtype), d = qs(dn, symtype);
     ASSERT_EQ(chains.size(), u.size());
     for (std::size_t k = 0; k < chains.size(); ++k) {
       auto const &c          = chains[k].chain;
@@ -428,6 +431,30 @@ TEST(Discretize, NambuWithPairing) {
     EXPECT_EQ(c.V(0, 1), 0.0);
     EXPECT_EQ(c.V(1, 0), 0.0);
     EXPECT_TRUE(std::isfinite(c.anomalous_coupling));
+  }
+}
+
+TEST(Discretize, Interpolation) {
+  EXPECT_EQ(resolved_interpolation("auto", "SPSU2"), "linear");
+  for (auto const *symtype : {"QS", "QSZ", "ISO", "U1", "SPU1"}) EXPECT_EQ(resolved_interpolation("auto", symtype), "steffen") << symtype;
+  EXPECT_EQ(resolved_interpolation("steffen", "SPSU2"), "steffen");
+  EXPECT_EQ(resolved_interpolation("linear", "QS"), "linear");
+  EXPECT_TRUE(contains(error_of([&] { resolved_interpolation("cubic", "QS"); }), "auto, linear or steffen, got cubic"));
+
+  // The chain by default is that of the choice for the symmetry type, and not that of the other one
+  auto const last_site = [](std::string const &symtype, nda::matrix<dcomplex> const &V, std::string const &interpolation) {
+    auto S    = make_solver("SIAM", symtype);
+    S.Delta_w = bath(S.blocks(), V);
+    nrg_params_t np;
+    if (not interpolation.empty()) np.density_interpolation = interpolation;
+    S.set_nrg_params(np);
+    return S.discretize(chain_params()).front().chain.T[2](0, 0);
+  };
+  for (auto const &[symtype, V, used, other] : {std::tuple{"SPSU2", nambu(m1(-0.2), m1(-0.2), m1(0.1)), "linear", "steffen"},
+                                                std::tuple{"QS", m1(-0.2), "steffen", "linear"}}) {
+    auto const T = last_site(symtype, V, "");
+    EXPECT_EQ(T, last_site(symtype, V, used)) << symtype;
+    EXPECT_NE(T, last_site(symtype, V, other)) << symtype;
   }
 }
 

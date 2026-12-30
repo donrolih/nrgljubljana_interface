@@ -41,7 +41,7 @@ CASES = {
 
 def solve(model, symtype, block, gamma, parameters, h_loc, solve_params={}):
     S = Solver(model=model, symtype=symtype, mesh_max=1.0, mesh_min=1e-3, mesh_ratio=1.1)
-    S.set_nrg_params(bins=50)
+    S.set_nrg_params(bins=50, density_interpolation="steffen")  # as in the reference, for every symmetry type
     S.Delta_w[block] << SemiCircular(1.0) * gamma
     S.solve(model_parameters=parameters, h_loc={block: h_loc}, **dict(SOLVE, **solve_params))
     return S

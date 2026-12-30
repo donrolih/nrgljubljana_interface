@@ -156,4 +156,11 @@ namespace nrgljubljana_interface {
     return result;
   }
 
+  std::string resolved_interpolation(std::string const &interpolation, std::string const &symtype) {
+    if (interpolation == "auto") return symtype == "SPSU2" ? "linear" : "steffen";
+    if (interpolation != "linear" and interpolation != "steffen")
+      throw std::invalid_argument("density_interpolation must be auto, linear or steffen, got " + interpolation);
+    return interpolation;
+  }
+
 } // namespace nrgljubljana_interface

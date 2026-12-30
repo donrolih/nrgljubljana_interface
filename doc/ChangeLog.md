@@ -55,6 +55,8 @@ Python bindings. The most notable changes are:
 * A warning when the smallest mesh frequency lies where the broadening overweights the points nearest to ω = 0
 * The shipped `SIAM` with a field `B1` also in U1 and SPU1 (`B1` is required there, as in QSZ); `2orb-UJ` in U1 and
   SPSU2
+* `density_interpolation` (`set_nrg_params`): the interpolation of Γ in the discretization, `steffen`, `linear` or by
+  default `auto`, which is `linear` for SPSU2 (with `steffen` many solves with pairing were refused) and `steffen` otherwise
 * `Solver(..., mpi=False)` makes no MPI calls, so that different ranks can solve different problems
 
 ### DMFT layer (`nrgljubljana_interface.dmft`)

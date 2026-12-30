@@ -668,8 +668,8 @@ constexpr auto _c2py_doc_member_35 = R"DOC(Number of sites in the Wilson chain (
 constexpr auto _c2py_doc_member_36 = R"DOC(Largest :math:`x` in the discretization ODE solver (:math:`-1`: automatically determined).)DOC";
 constexpr auto _c2py_doc_member_37 = R"DOC(Discretization scheme.)DOC";
 constexpr auto _c2py_doc_member_38 =
-   R"DOC(Interpolation of Γ between its mesh points in the discretization of the in-process route (mixchain): steffen
-(monotone cubic) or linear.)DOC";
+   R"DOC(Interpolation of Γ between its mesh points in the discretization (mixchain): steffen (monotone cubic), linear,
+or auto: linear for SPSU2, steffen for the other symmetry types.)DOC";
 constexpr auto _c2py_doc_member_39  = R"DOC(Parameter :math:`z` (twist) in the logarithmic discretization.)DOC";
 constexpr auto _c2py_doc_member_40  = R"DOC(Tridiagonalisation approach.)DOC";
 constexpr auto _c2py_doc_member_41  = R"DOC(Precision for tridiagonalisation.)DOC";

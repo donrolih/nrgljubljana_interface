@@ -206,7 +206,7 @@ namespace nrgljubljana_interface {
     h5_read(grp, "Nmax", np.Nmax);
     h5_read(grp, "xmax", np.xmax);
     h5_read(grp, "discretization", np.discretization);
-    np.density_interpolation = nrg_params_t{}.density_interpolation; // absent in files written before it existed
+    np.density_interpolation = "steffen"; // absent in files written before it existed
     if (grp.has_key("density_interpolation")) h5_read(grp, "density_interpolation", np.density_interpolation);
     h5_read(grp, "z", np.z);
     h5_read(grp, "tri", np.tri);

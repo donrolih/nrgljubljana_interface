@@ -329,11 +329,13 @@ namespace nrgljubljana_interface {
   }
 
   result_t solver_core::result_header(solve_params_t const &sp, std::vector<double> const &z) const {
-    // What was solved, as given (the values resolved for each twist are in its param file)
+    // What was solved, as given (the values resolved for each twist are in its param file); the interpolation of Γ, which
+    // is not in the param file, as used
     result_t r;
     r.options            = options;
     r.solve_params       = sp;
     r.nrg_params         = nrg_params;
+    r.nrg_params.density_interpolation = resolved_interpolation(nrg_params.density_interpolation, constr_params.symtype);
     r.model              = constr_params.model;
     r.symtype            = constr_params.symtype;
     r.correlator_table   = correlator_table_;
@@ -477,7 +479,7 @@ namespace nrgljubljana_interface {
     set_params();
     auto sections = nrg::read_parameter_sections(render_param_file(constr_params, sp, nrg_params, {}), "param");
     auto param    = sections.at("param");
-    param["density_interpolation"] = nrg_params.density_interpolation;
+    param["density_interpolation"] = resolved_interpolation(nrg_params.density_interpolation, constr_params.symtype);
     if (sp.Tmin > 0) {
       auto with_tmin = param;
       with_tmin.erase("Nmax");

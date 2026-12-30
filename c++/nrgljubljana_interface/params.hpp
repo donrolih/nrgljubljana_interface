@@ -185,9 +185,9 @@ namespace nrgljubljana_interface {
     /// Discretization scheme.
     std::string discretization = "Z";
 
-    /// Interpolation of Γ between its mesh points in the discretization of the in-process route (mixchain): steffen
-    /// (monotone cubic) or linear.
-    std::string density_interpolation = "steffen";
+    /// Interpolation of Γ between its mesh points in the discretization (mixchain): steffen (monotone cubic), linear,
+    /// or auto: linear for SPSU2, steffen for the other symmetry types.
+    std::string density_interpolation = "auto";
 
     /// Parameter \f$ z \f$ (twist) in the logarithmic discretization.
     double z = 1.0;

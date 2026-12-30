@@ -61,4 +61,12 @@ namespace nrgljubljana_interface {
    */
   symmetric_part_t symmetric_part(g_w_t const &Delta, models::block_structure_t const &blocks, std::string const &symtype, double tolerance);
 
+  /**
+   * The interpolation of Γ in the discretization for nrg_params_t::density_interpolation: linear and steffen as given;
+   * auto is linear for SPSU2 and steffen otherwise. With steffen the levels of the star at ω and −ω differ by the error
+   * of its quadrature, and the chain of SPSU2, which must be the same for both spins, amplifies the difference beyond
+   * what NRG Ljubljana accepts. Throws std::invalid_argument for another value.
+   */
+  std::string resolved_interpolation(std::string const &interpolation, std::string const &symtype);
+
 } // namespace nrgljubljana_interface

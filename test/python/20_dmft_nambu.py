@@ -19,10 +19,11 @@ from nrgljubljana_interface.dmft import BetheLattice, LinearMixer, Convergence, 
 MESH = dict(mesh_min=1e-4, mesh_max=10.0, mesh_ratio=1.05)
 
 
-def loop_of(name, symtype, U, mu, steps, iterations, seed, **solve_kw):
+def loop_of(name, symtype, U, mu, steps, iterations, seed, interpolation="auto", **solve_kw):
     run_dir = "run_dmft_nambu_%s_%s" % (name, symtype)
     shutil.rmtree(run_dir, ignore_errors=True)
     S = Solver(model="SIAM", symtype=symtype, **MESH)
+    S.set_nrg_params(density_interpolation=interpolation)
     loop = DMFTLoop(S, BetheLattice(1.0), LinearMixer(0.5), Convergence(eps=1e-12, min_iter=iterations + 1), run_dir=run_dir,
                     model_parameters=dict({"U1": U, "eps1": 0}, **({"B1": 0} if symtype in ("U1", "SPU1") else {})), **solve_kw)
     loop.set_callback(lambda step: steps.append(step))
@@ -37,7 +38,8 @@ class test_dmft_nambu(unittest.TestCase):
         U, mu = 2.0, 0.7  # away from half filling
         kw = dict(T=0.01, Lambda=4.0, Nz=1, Tmin=1e-2, keep=200, keepenergy=8.0)
         qs_steps, steps = [], []
-        Q, qs, _ = loop_of("spsu2", "QS", U, mu, qs_steps, 2, U / 2 - 1e-4j, **kw)
+        # Γ interpolated as in SPSU2
+        Q, qs, _ = loop_of("spsu2", "QS", U, mu, qs_steps, 2, U / 2 - 1e-4j, interpolation="linear", **kw)
         S, nambu, _ = loop_of("spsu2", "SPSU2", U, mu, steps, 2, U / 2 - 1e-4j, **kw)
         G, N = qs.G_loc()['imp'].data[:, 0, 0], nambu.G_loc()['nambu'].data
         scale = np.abs(G).max()
@@ -101,6 +103,21 @@ class test_dmft_nambu(unittest.TestCase):
         # half filling
         self.assertAlmostEqual(steps[-1].filling, 1.0, delta=2e-3)
         self.assertLess(steps[-1].Gamma_symmetry_deviation, 1e-8)
+
+    def test_pairing_away_from_half_filling(self):
+        # the chain is the same for both spins to the accuracy NRG Ljubljana asks for, whatever the mesh and Lambda
+        U = -2.0
+
+        def seed(S):
+            Sigma0 = S.Delta_w.copy()
+            Sigma0['nambu'].data[...] = np.array([[U / 2 - 1e-4j, 0.3], [0.3, -U / 2 - 1e-4j]])
+            return Sigma0
+
+        for mu, Lambda in ((-0.8, 4.0), (-0.95, 4.0), (-0.6, 2.0)):
+            steps = []
+            S, _, _ = loop_of("doped", "SPSU2", U, mu, steps, 1, seed, T=0.01, Lambda=Lambda, Nz=1, Tmin=1e-2, keep=60, keepenergy=5.0)
+            self.assertEqual(S.last_result().nrg_params.density_interpolation, "linear")
+            self.assertGreater(abs(steps[0].expv["SigmaHartree_d_dc"]), 0.05)
 
 
 if __name__ == '__main__':
