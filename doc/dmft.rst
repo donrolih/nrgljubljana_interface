@@ -55,17 +55,29 @@ hoppings or Wannier90 files) and of densities of states, with a matrix self-ener
 
 .. code-block:: python
 
-   lattice = StrukturaLattice(model, S.Sigma_w, T=T, blocks=None, name=None, threads=0, **controls)
+   lattice = StrukturaLattice(model, S.Sigma_w, T=T, blocks=None, holes=None, name=None, threads=0,
+                              **controls)
 
 - ``Sigma`` gives the blocks and the mesh; its values are not used.
 - ``blocks`` assigns the orbitals of the model to each block, ``{"imp": [0, 1]}``; by default the correlated orbitals
   in order.
+- ``holes`` names the hole components of a ``nambu`` block, ``holes=S.holes()``; see below.
 - ``threads`` is the number of threads of struktura; by default ``STRUKTURA_NUM_THREADS``, or else all cores.
 - ``controls`` are arguments of ``struktura.gloc``, such as ``rtol``, ``max_evaluations`` and ``timeout_seconds``; the
   evaluations and the time are limits per frequency.
 
 The hybridization is :math:`\Delta = z - G_{loc}^{-1}` with :math:`z = \omega + \mu - \Sigma`, as for the other
 lattices: its high-frequency limit is the on-site energy ⟨h⟩, here the local level of the model.
+
+For a superconductor (the ``nambu`` block of SPSU2 and SPU1) the model is the ordinary one, without pairing, which comes
+from Σ:
+
+.. code-block:: python
+
+   lattice = StrukturaLattice(st.models.square(t=0.25), S.Sigma_w, T=T, holes=S.holes())
+
+Then :math:`z = \omega + \mu\tau_3 - \Sigma`, and :math:`G_{loc}` follows from the ordinary :math:`G_{loc}` of the model at
+the two eigenvalues of :math:`\tau_3 z`. This needs one orbital with :math:`\varepsilon(-k) = \varepsilon(k)`.
 
 Struktura is optional: it is imported when a ``StrukturaLattice`` is made, and nothing else needs it. Build it with its
 Python module against the Python and the TRIQS of this package (its own documentation describes the installation), and
@@ -79,7 +91,7 @@ Limits:
   square lattice with a next-nearest-neighbour hopping when Im Σ is small; :ref:`guide_square_tprime` explains why,
   the settings, and a closed form for that lattice.
 - Discrete poles of Δ, as in a gapped lattice, are not detected; do not use it for such a lattice.
-- Blocks with holes (``nambu``) are not supported.
+- A ``nambu`` block of several orbitals, and a model with pairing in the lattice (such as d-wave), are refused.
 
 The loop
 --------

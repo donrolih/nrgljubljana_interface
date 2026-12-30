@@ -63,7 +63,8 @@ Python bindings. The most notable changes are:
 * Causal projection of Δ and Σ, the self-energy from the auxiliary correlators (`Sigma_IFG`, `Sigma_FG`),
   `impurity_gf`, `occupancy`, `spectral_weight`, `spectral_distance`, `hilbert_transform`
 * Lattices: `BetheLattice`, `TabulatedLattice`, `CallableLattice`
-* `StrukturaLattice`: tight-binding, Wannier90 and DOS models with a matrix Σ from the optional package struktura
+* `StrukturaLattice`: tight-binding, Wannier90 and DOS models with a matrix Σ from the optional package struktura; also
+  for the `nambu` block of one orbital
 * Mixing of Γ = −Im Δ: `LinearMixer`, `BroydenMixer`; chemical-potential control `MuControl`; `Convergence`
 * `DMFTLoop`: the loop driver, with `stats.dat`, a checkpoint and history in HDF5, and `resume`; under MPI
 * Blocks `ud` and `nambu` in the lattices, the occupancy and the loop: μ enters with τ₃ (−μ on a particle, +μ on a

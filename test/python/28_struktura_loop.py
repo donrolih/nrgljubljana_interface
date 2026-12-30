@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 # The Hubbard loop of 14_dmft_hubbard_short with the struktura lattice of the Bethe lattice: the same iterations as
-# with BetheLattice, a resume compares the lattice. Serial or on several ranks; skipped (exit code 77) without
+# with BetheLattice, a resume compares the lattice; and an attractive U with pairing (SPSU2). Serial or on several ranks; skipped (exit code 77) without
 # struktura.
 
 import shutil
@@ -95,6 +95,28 @@ class test_struktura_loop(unittest.TestCase):
         other = make_loop(S, BetheLattice(1.0), resumed_dir)
         with self.assertRaisesRegex(Exception, "the lattice"):
             other.resume(resumed_dir)
+
+    def test_nambu_loop(self):
+        # the attractive Hubbard model at half filling, from a seed with pairing
+        U = -2.0
+        mu = U / 2
+
+        def run(name, make_lattice):
+            S = Solver(model="SIAM", symtype="SPSU2", mesh_min=1e-4, mesh_max=10.0, mesh_ratio=1.05)
+            loop = DMFTLoop(S, make_lattice(S), LinearMixer(0.5), Convergence(eps=1e-12, min_iter=5), run_dir=fresh(name),
+                            T=T, Lambda=4.0, Nz=1, Tmin=1e-2, keep=200, keepenergy=8.0, model_parameters={"U1": U, "eps1": 0})
+            seed = S.Delta_w.copy()
+            seed['nambu'].data[...] = np.array([[U / 2 - 1e-4j, 0.3], [0.3, -U / 2 - 1e-4j]])
+            loop.initialize(seed, mu)
+            self.assertEqual(loop.run(2), "continue")
+            return {k: getattr(loop, k)()['nambu'].data.copy() for k in ("Sigma", "G_loc", "Delta")}
+
+        bethe = run("run_struktura_nambu_bethe", lambda S: BetheLattice(1.0))
+        res = run("run_struktura_nambu", lambda S: StrukturaLattice(st.models.bethe(half_bandwidth=1.0), S.Sigma_w, T=T,
+                                                                    holes=S.holes(), threads=2))
+        self.assertGreater(np.abs(res["G_loc"][:, 0, 1]).max(), 0.05)
+        for key in bethe:
+            np.testing.assert_allclose(res[key], bethe[key], rtol=0, atol=1e-8, err_msg=key)
 
 
 if __name__ == '__main__':

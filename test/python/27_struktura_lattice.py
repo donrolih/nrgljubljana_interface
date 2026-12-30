@@ -30,16 +30,26 @@ def matrix_sigma(w):
             - 1j * np.array([[0.05, 0.01], [0.01, 0.03]]))
 
 
+def nambu_sigma(w, pairing):
+    """A causal Σ of a Nambu block (d_up, d_dn^dag) without a relation between the particle and the hole"""
+    s = np.zeros((len(w), 2, 2), dtype=complex)
+    s[:, 0, 0] = 0.3 + 0.09 / (w - 0.3 + 0.2j) - 0.15j
+    s[:, 1, 1] = -0.2 + 0.04 / (w + 0.5 + 0.3j) - 0.12j
+    s[:, 0, 1] = pairing
+    s[:, 1, 0] = np.conj(pairing)
+    return s
+
+
 class test_struktura_lattice(unittest.TestCase):
 
     def setUp(self):
         self.mesh = MeshReFreqLog(eps=1e-3, w_max=4.0, ratio=1.05)
         self.w = np.asarray(self.mesh.values())
 
-    def block_gf(self, data):
+    def block_gf(self, data, name='imp'):
         g = Gf(mesh=self.mesh, target_shape=list(data.shape[1:]))
         g.data[...] = data
-        return BlockGf(name_list=['imp'], block_list=[g], make_copies=False)
+        return BlockGf(name_list=[name], block_list=[g], make_copies=False)
 
     def two_orbitals(self, eps=(0.2, -0.3)):
         E = np.array([[eps[0], 0.15], [0.15, eps[1]]])
@@ -124,6 +134,76 @@ class test_struktura_lattice(unittest.TestCase):
             G1 = (Hk @ R).mean(axis=0)
             np.testing.assert_allclose(G['imp'].data[i], G0, rtol=0, atol=TOL)
             np.testing.assert_allclose(Delta['imp'].data[i], G1 @ np.linalg.inv(G0), rtol=0, atol=TOL)
+
+    def test_nambu_bethe(self):
+        # with and without pairing, damped and close to the real axis, the hole second and first
+        bethe = st.models.bethe(half_bandwidth=1.0)
+        static = np.array([[0.2 - 1e-4j, 0.3], [0.3, -0.2 - 1e-4j]]) * np.ones((len(self.w), 1, 1))
+        for data in (nambu_sigma(self.w, 0.0), nambu_sigma(self.w, 0.2 + 0.1j), static):
+            for hole, order in ((1, [0, 1]), (0, [1, 0])):
+                Sigma = self.block_gf(data[:, order][:, :, order], 'nambu')
+                holes = {'nambu': [hole]}
+                lattice = StrukturaLattice(bethe, Sigma, T=T, holes=holes)
+                G, Delta = lattice.self_consistency(Sigma, MU, holes=holes)
+                G_ref, Delta_ref = BetheLattice(1.0).self_consistency(Sigma, MU, holes=holes)
+                np.testing.assert_allclose(G['nambu'].data, G_ref['nambu'].data, rtol=0, atol=TOL)
+                np.testing.assert_allclose(Delta['nambu'].data, Delta_ref['nambu'].data, rtol=0, atol=TOL)
+                np.testing.assert_allclose(lattice.local_gf(Sigma, MU, holes=holes)['nambu'].data, G_ref['nambu'].data, rtol=0, atol=TOL)
+
+    def test_nambu_normal(self):
+        # without pairing: the particle is that of the normal lattice, the hole -conj of it at -w
+        Sigma = self.block_gf((0.3 + 0.09 / (self.w - 0.3 + 0.2j) - 0.02j)[:, None, None])
+        model = st.models.chain(t=0.25, onsite=0.3)
+        G, Delta = StrukturaLattice(model, Sigma, T=T).self_consistency(Sigma, MU)
+        s = Sigma['imp'].data[:, 0, 0]
+        data = np.zeros((len(self.w), 2, 2), dtype=complex)
+        data[:, 0, 0], data[:, 1, 1] = s, -np.conj(s[::-1])
+        Nambu, holes = self.block_gf(data, 'nambu'), {'nambu': [1]}
+        lattice = StrukturaLattice(model, Nambu, T=T, holes=holes)
+        for ref, res in zip((G, Delta), lattice.self_consistency(Nambu, MU, holes=holes)):
+            ref, res = ref['imp'].data[:, 0, 0], res['nambu'].data
+            np.testing.assert_allclose(res[:, 0, 0], ref, rtol=0, atol=TOL)
+            np.testing.assert_allclose(res[:, 1, 1], -np.conj(ref[::-1]), rtol=0, atol=TOL)
+            np.testing.assert_array_equal(res[:, 0, 1], 0)
+            np.testing.assert_array_equal(res[:, 1, 0], 0)
+        np.testing.assert_allclose(lattice.onsite_energy([('nambu', 2)], holes=holes)[0], np.diag([0.3, -0.3]), atol=0)
+
+    def test_nambu_k_sum(self):
+        # a square lattice with t', a shifted band and a complex pairing against the k-sum of the 2x2 matrix
+        eps0, t, tp = 0.1, 0.25, -0.07
+        hops = [st.hopping([0, 0], 0, 0, eps0)]
+        hops += [st.hopping(R, 0, 0, -t) for R in ([1, 0], [-1, 0], [0, 1], [0, -1])]
+        hops += [st.hopping(R, 0, 0, -tp) for R in ([1, 1], [-1, -1], [1, -1], [-1, 1])]
+        model = st.models.from_hoppings(np.eye(2), [st.orbital("a", [0.0, 0.0])], hops, impurity_blocks=[[0]])
+        k = 2 * np.pi * np.arange(400) / 400
+        cx, cy = np.cos(k)[:, None], np.cos(k)[None, :]
+        eps = (eps0 - 2 * t * (cx + cy) - 4 * tp * cx * cy).ravel()
+
+        Sigma, holes = self.block_gf(nambu_sigma(self.w, 0.2 + 0.1j), 'nambu'), {'nambu': [1]}
+        lattice = StrukturaLattice(model, Sigma, T=T, holes=holes)
+        G, Delta = lattice.self_consistency(Sigma, MU, holes=holes)
+        tau = np.diag([1.0, -1.0])
+        for i in range(0, len(self.w), 10):
+            zeta = self.w[i] * np.eye(2) + MU * tau - Sigma['nambu'].data[i]
+            R = np.linalg.inv(zeta - eps[:, None, None] * tau)
+            G0, G1 = R.mean(axis=0), (eps[:, None, None] * (tau @ R)).mean(axis=0)
+            np.testing.assert_allclose(G['nambu'].data[i], G0, rtol=0, atol=TOL)
+            np.testing.assert_allclose(Delta['nambu'].data[i], G1 @ np.linalg.inv(G0), rtol=0, atol=TOL)
+        np.testing.assert_allclose(lattice.onsite_energy([('nambu', 2)], holes=holes)[0], eps0 * tau, atol=0)
+
+    def test_nambu_refused(self):
+        Sigma, holes = self.block_gf(nambu_sigma(self.w, 0.2), 'nambu'), {'nambu': [1]}
+        chain = st.models.chain(t=0.25)
+        current = st.models.from_hoppings(np.eye(1), [st.orbital("a", [0.0])],
+                                          [st.hopping([1], 0, 0, 0.2j), st.hopping([-1], 0, 0, -0.2j)], impurity_blocks=[[0]])
+        for model, h, message in ((self.two_orbitals()[0], holes, "one orbital"), (st.bdg_model(chain), holes, "BdG model"),
+                                  (current, holes, "complex hoppings"), (chain, {'nambu': [0, 1]}, "one hole component"),
+                                  (chain, {'imp': [1]}, "not in Sigma")):
+            with self.assertRaisesRegex(ValueError, message):
+                StrukturaLattice(model, Sigma, T=T, holes=h)
+        # a call without the holes the lattice is made for
+        with self.assertRaisesRegex(Exception, "the lattice is made for"):
+            StrukturaLattice(chain, Sigma, T=T, holes=holes).local_gf(Sigma, MU)
 
     def test_description(self):
         # the same lattice gives the same description, another lattice another one
